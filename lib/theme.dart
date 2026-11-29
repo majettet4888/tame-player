@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 
 /// Tame Player colors (taken from the logo: navy, silver, orange).
 class TP {
-  static const bgTop = Color(0xFF3A6EA3);
-  static const bgMid = Color(0xFF24476F);
-  static const bgBot = Color(0xFF1A3555);
+  static const bgTop = Color(0xFF2A527E);
+  static const bgMid = Color(0xFF1C3858);
+  static const bgBot = Color(0xFF132840);
   static const panel = Color(0xFF1D3758);
-  static const chCell = Color(0xFF20395A);
-  static const chCellCur = Color(0xFF2C4C74);
-  static const cell = Color(0xFF24426A);
-  static const cellNow = Color(0xFF2F5683);
-  static const line = Color(0xFF18304E);
-  static const hintBar = Color(0xFF1A3352);
+  static const chCell = Color(0xFF172A44);
+  static const chCellCur = Color(0xFF22395A);
+  static const cell = Color(0xFF1B3050);
+  static const cellNow = Color(0xFF233D61);
+  static const line = Color(0xFF0E1C30);
+  static const hintBar = Color(0xFF12233A);
   static const kbd = Color(0xFF35577F);
   static const orange = Color(0xFFE08A2C);
   static const orangeLight = Color(0xFFF3B064);
@@ -45,6 +45,13 @@ class TP {
     colors: [Color(0x8CFFFFFF), Color(0x1FFFFFFF), Color(0x00FFFFFF)],
   );
 }
+
+/// Size of the guide text (Settings → Guide text size).
+double guideScale = 1;
+
+/// Text style for the guide: follows the guide text size setting.
+TextStyle gs(double size, {FontWeight w = FontWeight.w400, Color c = TP.text, double? h}) =>
+    ts(size * guideScale, w: w, c: c, h: h);
 
 TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = TP.text, double? h}) =>
     TextStyle(fontSize: size, fontWeight: w, color: c, height: h, decoration: TextDecoration.none);
