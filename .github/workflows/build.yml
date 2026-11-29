@@ -25,6 +25,12 @@ jobs:
       # Fills in the standard Flutter project files we don't keep in the repo (it never overwrites ours)
       - run: flutter create --org com.tameplayer --project-name tame_player --platforms=android,windows .
       - run: flutter pub get
+      # Sign every build with the same permanent key so new versions install over old ones
+      - name: Use the permanent signing key
+        env:
+          KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY" ]; then mkdir -p ~/.android && echo "$KEY" | base64 -d > ~/.android/debug.keystore && echo "permanent key in use"; else echo "no permanent key yet"; fi
       - run: flutter build apk --release --dart-define=BUILD=${{ github.run_number }}
       - run: cp build/app/outputs/flutter-apk/app-release.apk TamePlayer.apk
       - uses: actions/upload-artifact@v4
