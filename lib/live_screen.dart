@@ -1810,45 +1810,45 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         : (p.start.isAfter(now) ? 'Starts in ${dur(p.start.difference(now))}' : 'Ended');
     return Positioned(
       left: 504,
-      top: 28,
-      width: 600,
-      height: 252,
+      top: 24,
+      width: sw - 504 - 230,
+      height: 258,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
             decoration: BoxDecoration(color: TP.kbd, borderRadius: BorderRadius.circular(6)),
-            child: Text('${ch.num}', style: ts(18, w: FontWeight.w700)),
+            child: Text('${ch.num}', style: ts(22, w: FontWeight.w700)),
           ),
           const SizedBox(width: 10),
-          Flexible(child: Text(app.nameOf(ch), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(18, c: const Color(0xFFB8C8D8)))),
-          if (ch.catchup) Text('  ⟲ Catch-up', style: ts(14, c: const Color(0xFF9FD3FF))),
-          if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavHeart(on: true, size: 20)),
-          if (ch.id == playingId) Text('  ▶ Playing', style: ts(14, c: TP.orange)),
+          Flexible(child: Text(app.nameOf(ch), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(22, c: const Color(0xFFB8C8D8)))),
+          if (ch.catchup) Text('  ⟲ Catch-up', style: ts(18, c: const Color(0xFF9FD3FF))),
+          if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavHeart(on: true, size: 24)),
+          if (ch.id == playingId) Text('  ▶ Playing', style: ts(19, w: FontWeight.w700, c: TP.orange)),
         ]),
-        const SizedBox(height: 10),
-        Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(34, w: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(40, w: FontWeight.w800)),
         const SizedBox(height: 6),
         Row(children: [
           if (live) _liveBadge(),
           if (live) const SizedBox(width: 10),
-          Text('${fmt(p.start)} – ${fmt(p.end)} · $meta', style: ts(17, c: const Color(0xFFC9D2DC))),
+          Text('${fmt(p.start)} – ${fmt(p.end)} · $meta', style: ts(21, c: const Color(0xFFC9D2DC))),
         ]),
-        if (live) Padding(padding: const EdgeInsets.only(top: 12), child: progressBar(420, progress(p, now))),
+        if (live) Padding(padding: const EdgeInsets.only(top: 12), child: progressBar(520, progress(p, now))),
         if (!identical(nx, p))
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: 'NEXT: ', style: ts(17, w: FontWeight.w700, c: TP.red)),
-                TextSpan(text: '${fmt(nx.start)} ${nx.title}', style: ts(17, c: const Color(0xFFCFCFCF))),
+                TextSpan(text: 'NEXT: ', style: ts(21, w: FontWeight.w700, c: TP.red)),
+                TextSpan(text: '${fmt(nx.start)} ${nx.title}', style: ts(21, c: const Color(0xFFCFCFCF))),
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
         const SizedBox(height: 10),
-        Text(p.desc, maxLines: 3, overflow: TextOverflow.ellipsis, style: ts(16, c: const Color(0xFFAEBCCB), h: 1.45)),
+        Text(p.desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(19, c: const Color(0xFFC2CEDA), h: 1.4)),
       ]),
     );
   }
@@ -1860,7 +1860,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           borderRadius: BorderRadius.circular(6),
           boxShadow: const [BoxShadow(color: Color(0x73E04848), blurRadius: 12, offset: Offset(0, 4))],
         ),
-        child: Text('LIVE', style: ts(12, w: FontWeight.w800, c: Colors.white)),
+        child: Text('LIVE', style: ts(15, w: FontWeight.w800, c: Colors.white)),
       );
 
   Widget _brand() {
@@ -1868,24 +1868,24 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final n = DateTime.now();
     return Positioned(
-      right: 26,
-      top: 22,
-      width: 150,
+      right: 22,
+      top: 18,
+      width: 210,
       child: Column(children: [
-        Image.asset('assets/logo.png', width: 64),
-        const SizedBox(height: 4),
-        Text(fmt(n), style: ts(24, w: FontWeight.w700)),
+        Image.asset('assets/logo.png', width: 96),
+        const SizedBox(height: 6),
+        Text(fmt(n), style: ts(36, w: FontWeight.w800)),
         Builder(builder: (context) {
           // the date follows the part of the guide you're looking at
           final v = cursor.isAfter(n) ? cursor : n;
           final other = v.year != n.year || v.month != n.month || v.day != n.day;
           final label = '${days[v.weekday - 1]}, ${months[v.month - 1]} ${v.day}';
-          if (!other) return Text(label, style: ts(14, c: TP.dim2));
+          if (!other) return Text(label, style: ts(20, w: FontWeight.w600, c: TP.dim2));
           return Container(
             margin: const EdgeInsets.only(top: 4),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
             decoration: BoxDecoration(color: TP.orange, borderRadius: BorderRadius.circular(12)),
-            child: Text(label, style: ts(14, w: FontWeight.w800, c: const Color(0xFF111111))),
+            child: Text(label, style: ts(19, w: FontWeight.w800, c: const Color(0xFF111111))),
           );
         }),
       ]),
