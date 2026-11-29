@@ -1215,8 +1215,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       });
       return;
     }
+    // press Back twice (within 2 seconds) to exit
+    if (now.difference(_backAt) < const Duration(seconds: 2)) {
+      _quit();
+      return;
+    }
     _backAt = now;
-    _showDialog('Exit Tame Player?', 'Playback will stop.', 'Stay', 'Exit', _quit);
+    _toast('Press Back again to exit');
   }
 
   void _guideAct(String a) {
@@ -1790,10 +1795,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           _guide(),
           _hints(),
           _video(),
-          _menu(),
-          if (area == Area.settings) _settingsPanel(),
-          if (area == Area.dialog) _dialog(),
-          if (area == Area.input) _inputPanel(),
+          _big(_menu()),
+          if (area == Area.settings) _big(_settingsPanel()),
+          if (area == Area.dialog) _big(_dialog()),
+          if (area == Area.input) _big(_inputPanel()),
           if (area == Area.side) _sideGuide(),
           if (list.isEmpty && (app.loading || app.error != null)) _loadingPanel(),
           if (_remCh != null) _reminderCard(),
@@ -2203,7 +2208,49 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
+  /// Draws a panel larger, to match the Guide text size setting.
+  Widget _big(Widget panel) {
+    final k = const {'medium': 1.12, 'large': 1.25, 'xl': 1.4}[app.opt('guidesize', _defSize)] ?? 1.0;
+    if (k == 1.0) return panel;
+    return Positioned.fill(
+      child: FittedBox(
+        fit: BoxFit.fill,
+        child: SizedBox(width: sw / k, height: sh / k, child: Stack(children: [panel])),
+      ),
+    );
+  }
+
   Widget _hints() {
+    if (Platform.isAndroid) {
+      // TV remote buttons
+      return Positioned(
+        left: 0,
+        right: 0,
+        bottom: 0,
+        height: 30,
+        child: Container(
+          color: TP.hintBar,
+          padding: const EdgeInsets.symmetric(horizontal: 22),
+          child: const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Kbd('◀', 'Menu & groups'),
+              SizedBox(width: 30),
+              Kbd('▲▼', 'Channels'),
+              SizedBox(width: 30),
+              Kbd('▶', 'Later shows'),
+              SizedBox(width: 30),
+              Kbd('OK', 'Watch / Full screen'),
+              SizedBox(width: 30),
+              Kbd('Hold OK', 'Favorite, reminder & more'),
+              SizedBox(width: 30),
+              Kbd('BACK ×2', 'Exit'),
+            ]),
+          ),
+        ),
+      );
+    }
     return Positioned(
       left: 0,
       right: 0,
