@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'state.dart';
 import 'theme.dart';
@@ -101,18 +104,13 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: ts(13, c: const Color(0xFFB8C8D8))),
         const SizedBox(height: 6),
-        TextField(
+        _RemoteField(
           controller: c,
-          obscureText: obscure,
+          obscure: obscure,
           autofocus: autofocus,
-          autocorrect: false,
-          enableSuggestions: false,
-          textInputAction: action,
-          keyboardType: obscure ? TextInputType.visiblePassword : TextInputType.url,
-          style: ts(16),
-          cursorColor: TP.orange,
+          action: action,
           decoration: _dec(hint),
-          onSubmitted: (_) => onDone != null ? onDone() : FocusScope.of(context).nextFocus(),
+          onDone: onDone,
         ),
       ]),
     );
@@ -212,6 +210,104 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// A text box that works with a TV remote:
+/// arrows move between boxes, OK opens the keyboard, the keyboard's ✓ moves to the next box.
+/// It doesn't open the keyboard just because it got the focus.
+class _RemoteField extends StatefulWidget {
+  final TextEditingController controller;
+  final bool obscure, autofocus;
+  final TextInputAction action;
+  final InputDecoration decoration;
+  final VoidCallback? onDone;
+  const _RemoteField({
+    required this.controller,
+    required this.obscure,
+    required this.autofocus,
+    required this.action,
+    required this.decoration,
+    this.onDone,
+  });
+
+  @override
+  State<_RemoteField> createState() => _RemoteFieldState();
+}
+
+class _RemoteFieldState extends State<_RemoteField> {
+  static final bool _tv = Platform.isAndroid;
+  late final FocusNode _node = FocusNode(onKeyEvent: _onKey);
+  bool _typing = !_tv;
+
+  @override
+  void initState() {
+    super.initState();
+    _node.addListener(() {
+      if (!_node.hasFocus && _tv && _typing) setState(() => _typing = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _startTyping() {
+    if (!_typing) setState(() => _typing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _node.requestFocus();
+      SystemChannels.textInput.invokeMethod('TextInput.show');
+    });
+  }
+
+  KeyEventResult _onKey(FocusNode n, KeyEvent e) {
+    if (e is KeyUpEvent) return KeyEventResult.ignored;
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.arrowDown) {
+      n.nextFocus();
+      return KeyEventResult.handled;
+    }
+    if (k == LogicalKeyboardKey.arrowUp) {
+      n.previousFocus();
+      return KeyEventResult.handled;
+    }
+    if (_tv && (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter || k == LogicalKeyboardKey.gameButtonA)) {
+      _startTyping();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: widget.controller,
+      focusNode: _node,
+      obscureText: widget.obscure,
+      autofocus: widget.autofocus,
+      readOnly: !_typing,
+      showCursor: _typing,
+      autocorrect: false,
+      enableSuggestions: false,
+      textInputAction: widget.action,
+      keyboardType: widget.obscure ? TextInputType.visiblePassword : TextInputType.url,
+      style: ts(16),
+      cursorColor: TP.orange,
+      decoration: widget.decoration,
+      onTap: _startTyping,
+      onSubmitted: (_) {
+        if (_tv) setState(() => _typing = false);
+        if (widget.onDone != null) {
+          widget.onDone!();
+        } else {
+          _node.nextFocus();
+        }
+      },
     );
   }
 }
