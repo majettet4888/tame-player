@@ -20,7 +20,7 @@ import 'xtream.dart';
 enum Area { guide, menu, full, settings, dialog, input, side }
 
 const double kChW = 300;
-const double kPxPerMin = 980 / 150; // 30 minutes = 196 px
+
 
 int clampI(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
 
@@ -88,10 +88,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   int sideIdx = 0;
   String setPage = 'main';
   double sw = 1280, sh = 720; // stage size: always fills the window exactly
-  double get rowH => const {'xl': 64.0, 'large': 59.0}[app.opt('guidesize', _defSize)] ?? 58.0;
+  bool get roomy => app.opt('layout', Platform.isAndroid ? 'roomy' : 'compact') == 'roomy';
+  // roomy: taller rows and wider half hours (about 2 hours across instead of 2½)
+  double get rowH => roomy
+      ? (const {'xl': 76.0, 'large': 70.0, 'medium': 66.0}[app.opt('guidesize', _defSize)] ?? 62.0)
+      : (const {'xl': 64.0, 'large': 59.0}[app.opt('guidesize', _defSize)] ?? 58.0);
+  double get pxPerMin => roomy ? (sw - kChW) / 125 : 980 / 150;
   static final String _defSize = Platform.isAndroid ? 'large' : 'small';
   int get rows => clampI(((sh - 300 - 36 - 30) / rowH).floor(), 3, 30);
-  int get winMin => ((sw - kChW) / kPxPerMin).floor();
+  int get winMin => ((sw - kChW) / pxPerMin).floor();
   String _catId = '__all';
   Area _panelFrom = Area.guide;
   Channel? _optCh;
@@ -731,6 +736,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3])),
       _choice('Channel numbers', 'nums', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
       _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
+      _choice('Guide layout', 'layout', Platform.isAndroid ? 'roomy' : 'compact',
+          const {'roomy': 'Roomy (bigger boxes)', 'compact': 'Compact (more shows)'}),
+      _choice('Times in guide boxes', 'celltimes', 'on', const {'on': 'Show', 'off': 'Hide'}),
       _choice('Guide text size', 'guidesize', _defSize,
           const {'small': 'Small', 'medium': 'Medium', 'large': 'Large', 'xl': 'Extra large'}),
       _choice('Preview picture', 'pvfit', 'fill', const {'fill': 'Fill', 'zoom': 'Movie zoom (no bars)', 'fit': 'Fit'}),
@@ -1927,7 +1935,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     }
     final showNowLine = !now.isBefore(win) && now.isBefore(we);
     if (showNowLine) {
-      final x = kChW + now.difference(win).inSeconds / 60 * kPxPerMin - 1;
+      final x = kChW + now.difference(win).inSeconds / 60 * pxPerMin - 1;
       rowW.add(Positioned(
         left: x,
         top: 0,
@@ -1947,7 +1955,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     if (list.isNotEmpty) app.ensureEpg(list.skip(top).take(nRows * 2));
 
     final showNow = !now.isBefore(win) && now.isBefore(we);
-    final nowX = kChW + now.difference(win).inSeconds / 60 * kPxPerMin - 1;
+    final nowX = kChW + now.difference(win).inSeconds / 60 * pxPerMin - 1;
 
     return Positioned(
       left: 0,
@@ -1994,9 +2002,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 ),
                 for (var i = 0; i <= winMin ~/ 30; i++)
                   Positioned(
-                    left: kChW + i * 30 * kPxPerMin,
+                    left: kChW + i * 30 * pxPerMin,
                     top: 0,
-                    width: 30 * kPxPerMin,
+                    width: 30 * pxPerMin,
                     height: 36,
                     child: Container(
                       padding: const EdgeInsets.only(left: 10),
@@ -2142,8 +2150,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _cell(Program p, int r, bool f, bool isNow, DateTime we) {
     final a = p.start.isBefore(win) ? win : p.start;
     final b = p.end.isAfter(we) ? we : p.end;
-    final x = a.difference(win).inSeconds / 60 * kPxPerMin;
-    final w = b.difference(a).inSeconds / 60 * kPxPerMin;
+    final x = a.difference(win).inSeconds / 60 * pxPerMin;
+    final w = b.difference(a).inSeconds / 60 * pxPerMin;
     final focus = f && area == Area.guide;
     final sel = f && area != Area.guide;
     final fx = app.fx;
@@ -2188,7 +2196,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 Builder(builder: (context) {
                   final (title, tag) = splitTag(p.title);
                   // short boxes (about 30 minutes or less) show just the title, so they aren't crammed
-                  final showTime = w > 31 * kPxPerMin && !p.placeholder;
+                  final showTime = app.opt('celltimes', 'on') == 'on' && w > 31 * pxPerMin && !p.placeholder;
                   final titleStyle = gs(16,
                       w: focus ? FontWeight.w800 : FontWeight.w600,
                       c: focus ? const Color(0xFF050B14) : (p.placeholder ? const Color(0xFF9DB0C4) : TP.text),
