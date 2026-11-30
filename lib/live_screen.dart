@@ -1837,7 +1837,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (ch.id == playingId) Text('  ▶ Playing', style: ts(19, w: FontWeight.w700, c: TP.orange)),
         ]),
         const SizedBox(height: 8),
-        Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(40, w: FontWeight.w800)),
+        Builder(builder: (context) {
+          final (title, tag) = splitTag(p.title);
+          return Row(children: [
+            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(40, w: FontWeight.w800))),
+            if (tag != null) ...[const SizedBox(width: 12), TagPill(tag, scale: 1.5)],
+          ]);
+        }),
         const SizedBox(height: 6),
         Row(children: [
           if (live) _liveBadge(),
@@ -1851,7 +1857,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             child: Text.rich(
               TextSpan(children: [
                 TextSpan(text: 'NEXT: ', style: ts(21, w: FontWeight.w700, c: TP.red)),
-                TextSpan(text: '${fmt(nx.start)} ${nx.title}', style: ts(21, c: const Color(0xFFCFCFCF))),
+                TextSpan(text: '${fmt(nx.start)} ${splitTag(nx.title).$1}', style: ts(21, c: const Color(0xFFCFCFCF))),
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -2179,26 +2185,48 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   const Positioned.fill(
                     child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: TP.sheen))),
                   ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(12, guideScale > 1.2 ? 4 : 7, 10, 0),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                      '${cut ? '‹ ' : ''}${app.hasReminder(list[r], p) ? '⏰ ' : ''}${p.title}',
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      style:gs(16, w: focus ? FontWeight.w800 : FontWeight.w600, c: focus ? const Color(0xFF050B14) : (p.placeholder ? const Color(0xFF9DB0C4) : TP.text)),
-                    ),
-                    if (w > 110 && !p.placeholder)
-                      Text(
-                        '${fmt(p.start)} – ${fmt(p.end)}',
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.clip,
-                        style:gs(13, w: focus ? FontWeight.w600 : FontWeight.w400, c: focus ? const Color(0xFF1B2B3D) : TP.dim2),
+                Builder(builder: (context) {
+                  final (title, tag) = splitTag(p.title);
+                  // short boxes (about 30 minutes or less) show just the title, so they aren't crammed
+                  final showTime = w > 31 * kPxPerMin && !p.placeholder;
+                  final titleStyle = gs(16,
+                      w: focus ? FontWeight.w800 : FontWeight.w600,
+                      c: focus ? const Color(0xFF050B14) : (p.placeholder ? const Color(0xFF9DB0C4) : TP.text),
+                      h: 1.15);
+                  final titleRow = Row(children: [
+                    Flexible(
+                      child: Text(
+                        '${cut ? '‹ ' : ''}${app.hasReminder(list[r], p) ? '⏰ ' : ''}$title',
+                        maxLines: showTime ? 1 : 2,
+                        softWrap: !showTime,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
                       ),
-                  ]),
-                ),
+                    ),
+                    if (tag != null && w > 90) ...[const SizedBox(width: 7), TagPill(tag, scale: guideScale)],
+                  ]);
+                  return Padding(
+                    padding: EdgeInsets.fromLTRB(16, 0, 12, 0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        titleRow,
+                        if (showTime)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              '${fmt(p.start)} – ${fmt(p.end)}',
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.clip,
+                              style: gs(12, w: FontWeight.w400, c: focus ? const Color(0xFF3A4B5E) : const Color(0xFF8EA2B8)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                }),
                 if (focus) Positioned(left: 0, top: 0, bottom: 0, width: 5, child: Container(color: TP.orange)),
               ]),
             ),

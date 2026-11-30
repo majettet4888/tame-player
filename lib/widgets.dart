@@ -228,3 +228,29 @@ class FavHeart extends StatelessWidget {
     );
   }
 }
+
+
+/// Splits a provider tag like "ᴺᵉʷ" or "ᴸᶦᵛᵉ" (tiny raised letters) off the end of a show title.
+/// Returns the clean title and the tag word (NEW, LIVE, …) or null.
+(String, String?) splitTag(String title) {
+  final m = RegExp(r'\s*([\u1D2C-\u1D6A\u1D9B-\u1DBF\u02B0-\u02FF\u2070-\u209F]{2,})\s*$').firstMatch(title);
+  if (m == null) return (title, null);
+  const map = {
+    'ᴺᵉʷ': 'NEW', 'ᴸᶦᵛᵉ': 'LIVE', 'ᴸᴵⱽᴱ': 'LIVE', 'ᴺᴱᵂ': 'NEW', 'ᴾᴿᴱᴹᴵᴱᴿᴱ': 'PREMIERE', 'ᴾʳᵉᵐᶦᵉʳᵉ': 'PREMIERE',
+  };
+  final raw = m.group(1)!;
+  return (title.substring(0, m.start).trimRight(), map[raw] ?? raw);
+}
+
+/// Small orange tag shown after a show title (NEW, LIVE…).
+class TagPill extends StatelessWidget {
+  final String text;
+  final double scale;
+  const TagPill(this.text, {super.key, this.scale = 1});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: 5 * scale, vertical: 1 * scale),
+        decoration: BoxDecoration(color: TP.orange, borderRadius: BorderRadius.circular(4 * scale)),
+        child: Text(text, style: ts(9.5 * scale, w: FontWeight.w800, c: const Color(0xFF1A1206))),
+      );
+}

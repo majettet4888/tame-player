@@ -2,17 +2,17 @@ import 'package:flutter/material.dart';
 
 /// Tame Player colors (taken from the logo: navy, silver, orange).
 class TP {
-  static const bgTop = Color(0xFF2A527E);
-  static const bgMid = Color(0xFF1C3858);
-  static const bgBot = Color(0xFF132840);
+  static const bgTop = Color(0xFF1F3D61);
+  static const bgMid = Color(0xFF152B45);
+  static const bgBot = Color(0xFF0E1D31);
   static const panel = Color(0xFF1D3758);
-  static const chCell = Color(0xFF172A44);
-  static const chCellCur = Color(0xFF22395A);
-  static const cell = Color(0xFF1B3050);
-  static const cellNow = Color(0xFF233D61);
-  static const line = Color(0xFF0E1C30);
-  static const hintBar = Color(0xFF12233A);
-  static const kbd = Color(0xFF35577F);
+  static const chCell = Color(0xFF0F1E33);
+  static const chCellCur = Color(0xFF1A2E4A);
+  static const cell = Color(0xFF12233A);
+  static const cellNow = Color(0xFF162A45);
+  static const line = Color(0xFF081221);
+  static const hintBar = Color(0xFF0B1728);
+  static const kbd = Color(0xFF2C4A70);
   static const orange = Color(0xFFE08A2C);
   static const orangeLight = Color(0xFFF3B064);
   static const red = Color(0xFFE04848);
