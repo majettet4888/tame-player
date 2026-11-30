@@ -100,6 +100,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   String _catId = '__all';
   Area _panelFrom = Area.guide;
   Channel? _optCh;
+  // hold-OK action bar
+  bool _barMore = false;
+  int _barIdx = 0;
+  int? _barSavedTop;
+  bool get _barMode => area == Area.settings && setPage == 'channel' && _panelFrom == Area.guide && !_barMore;
   String _inputMode = 'search';
   final TextEditingController _inputCtl = TextEditingController();
   late final FocusNode _inputFocus = FocusNode(onKeyEvent: _onInputKey);
@@ -929,6 +934,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   void _openPanel(String page, {Channel? ch, Program? prog}) => setState(() {
         if (page == 'channel') _optProg = prog;
+        _barMore = false;
+        _barIdx = 0;
+        if (page == 'channel' && area == Area.guide) {
+          final fit = ((sh - 200 * _panelK - 336) / rowH).floor();
+          _barSavedTop = top;
+          top = clampI(row - (fit < 1 ? 0 : fit - 1), 0, row);
+        }
         _panelFrom = area == Area.full ? Area.full : Area.guide;
         _optCh = ch;
         area = Area.settings;
@@ -1087,6 +1099,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _closeSettings() => setState(() {
+        if (_barSavedTop != null) {
+          top = _barSavedTop!;
+          _barSavedTop = null;
+          _fixTop();
+        }
+        _barMore = false;
         if (_panelFrom == Area.full && playingId != null) {
           area = Area.full;
           setPage = 'main';
@@ -1538,6 +1556,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _settingsAct(String a) {
+    if (_barMode) return _barAct(a);
     final items = _settings;
     if (items.isEmpty) return;
     switch (a) {
@@ -2264,90 +2283,180 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  /// The long-press menu: a small card beside the show you're on.
-  Widget _quickMenu(List<_SetItem> items, int idx) {
-    final k = _panelK;
+  /// The show a reminder from the action bar is for: the held show if it's later, otherwise the next one.
+  Program? _remindTarget(Channel ch) {
+    final now = DateTime.now();
+    final base = _optProg ?? app.progAt(ch, now);
+    final t = base.start.isAfter(now) ? base : app.progAt(ch, base.end);
+    if (t.placeholder || !t.start.isAfter(now)) return null;
+    return t;
+  }
+
+  List<(IconData, String, Color?, VoidCallback)> get _barActions {
+    final ch = _optCh;
+    if (ch == null) return [];
+    final p = _optProg;
+    final rt = _remindTarget(ch);
+    final hasRem = rt != null && app.hasReminder(ch, rt);
+    final fav = app.favs.contains(ch.id);
+    return [
+      (Icons.play_arrow_rounded, 'Watch', null, () {
+        _closeSettings();
+        _tune(ch);
+      }),
+      if (rt != null)
+        (hasRem ? Icons.alarm_on_rounded : Icons.alarm_rounded, hasRem ? 'Reminder on' : 'Remind me', hasRem ? TP.orange : null, () {
+          app.toggleReminder(ch, rt);
+          _closeSettings();
+          _toast(hasRem ? 'Reminder cancelled' : "★ I'll remind you about ${splitTag(rt.title).$1} at ${fmt(rt.start)}");
+        }),
+      (Icons.fiber_manual_record_rounded, 'Record', TP.red, () => _toast('Recording is coming in a future update')),
+      if (p != null && !p.placeholder) ...[
+        (Icons.info_outline_rounded, 'Details', null, () {
+          _barMore = true;
+          _openShow(ch, p);
+        }),
+        (Icons.search_rounded, 'Other airings', null, () {
+          final title = splitTag(p.title).$1;
+          _closeSettings();
+          _openInput('search', initial: title);
+          _onInputChanged(title);
+        }),
+      ],
+      (fav ? Icons.favorite_rounded : Icons.favorite_border_rounded, fav ? 'Favorited' : 'Favorite', fav ? kHeart : null, () {
+        _toggleFav(ch);
+        setState(() {});
+      }),
+      (Icons.more_horiz_rounded, 'More', null, () {
+        setState(() {
+          _barMore = true;
+          final items = _settings;
+          final first = items.indexWhere((x) => !x.header);
+          setIdx = first < 0 ? 0 : first;
+        });
+      }),
+    ];
+  }
+
+  void _barAct(String a) {
+    final acts = _barActions;
+    if (acts.isEmpty) return _closeSettings();
+    switch (a) {
+      case 'left':
+      case 'right':
+        setState(() => _barIdx = (_barIdx + (a == 'left' ? -1 : 1) + acts.length) % acts.length);
+      case 'ok':
+        acts[clampI(_barIdx, 0, acts.length - 1)].$4();
+      case 'back':
+      case 'menu':
+      case 'up':
+        _closeSettings();
+    }
+  }
+
+  /// Hold OK: a bar of big buttons slides up from the bottom; the guide moves up so the show stays in view.
+  Widget _actionBar() {
     final ch = _optCh;
     final p = _optProg;
-    final y = 300 + 36 + (row - top) * rowH; // top of the focused row (screen units)
-    double x = kChW;
-    if (p != null && p.start.isAfter(win)) x += p.start.difference(win).inSeconds / 60 * pxPerMin;
-    const w = 380.0;
-    final left = (x / k).clamp(16.0, sw / k - w - 16);
-    final below = y < sh * 0.55;
-    final (title, tag) = p == null ? ('', null) : splitTag(p.title);
+    final acts = _barActions;
+    final idx = clampI(_barIdx, 0, acts.isEmpty ? 0 : acts.length - 1);
+    final (title, tag) = p == null || p.placeholder ? (ch == null ? '' : app.nameOf(ch), null) : splitTag(p.title);
     return Positioned.fill(
       child: Stack(children: [
-        Positioned.fill(child: GestureDetector(onTap: _closeSettings, child: Container(color: const Color(0x260A1626)))),
-        Positioned(
-          left: left,
-          width: w,
-          top: below ? (y + rowH) / k + 6 : null,
-          bottom: below ? null : (sh - y) / k + 6,
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 160),
-            curve: Curves.easeOutCubic,
-            builder: (context, v, child) =>
-                Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (below ? -10 : 10) * (1 - v)), child: child)),
-            child: Container(
-              constraints: BoxConstraints(maxHeight: (below ? sh - y - rowH : y) / k - 24),
-              padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: _closeSettings,
+            child: const DecoratedBox(
               decoration: BoxDecoration(
-                color: const Color(0xF2182E4C),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0x40C9D2DC)),
-                boxShadow: const [BoxShadow(color: Color(0xB3000000), blurRadius: 34, offset: Offset(0, 14))],
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x730A1626), Color(0x1A0A1626), Color(0x000A1626)],
+                  stops: [0, 0.6, 1],
+                ),
               ),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Flexible(
-                        child: Text(title.isEmpty && ch != null ? app.nameOf(ch) : title,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(18, w: FontWeight.w800)),
-                      ),
-                      if (tag != null) ...[const SizedBox(width: 8), TagPill(tag)],
-                    ]),
-                    if (ch != null)
-                      Text(
-                        '${ch.num} · ${app.nameOf(ch)}${p != null && !p.placeholder ? '  ·  ${fmt(p.start)} – ${fmt(p.end)}' : ''}',
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 200,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 1, end: 0),
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, child) => Transform.translate(offset: Offset(0, 200 * v), child: child),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(40, 34, 40, 0),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x000D1B2E), Color(0xEB0D1B2E), Color(0xFF0D1B2E)],
+                  stops: [0, 0.22, 1],
+                ),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                  Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(24, w: FontWeight.w800))),
+                  if (tag != null) ...[const SizedBox(width: 10), TagPill(tag, scale: 1.25)],
+                  if (ch != null) ...[
+                    const SizedBox(width: 14),
+                    Flexible(
+                      child: Text(
+                        '${ch.num} · ${app.nameOf(ch)}${p != null && !p.placeholder ? ' · ${fmt(p.start)} – ${fmt(p.end)}' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ts(13, c: TP.dim2),
+                        style: ts(16, c: TP.dim2),
                       ),
-                  ]),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      for (var i = 0; i < items.length; i++)
-                        if (!items[i].header && !items[i].note)
-                          LiftItem(
-                            key: i == idx ? _setFocusKey : null,
-                            focused: i == idx,
-                            fx: app.fx,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            onTap: () {
-                              setState(() => setIdx = i);
-                              _act('ok');
-                            },
-                            child: Row(children: [
-                              Expanded(
-                                child: Text(items[i].label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: ts(16, w: FontWeight.w600, c: i == idx ? const Color(0xFF050B14) : TP.text)),
-                              ),
-                              if (items[i].value.isNotEmpty)
-                                Text(items[i].value,
-                                    maxLines: 1,
-                                    style: ts(13, c: i == idx ? const Color(0xFF3A4B5E) : TP.dim2)),
-                            ]),
+                    ),
+                  ],
+                ]),
+                const SizedBox(height: 14),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < acts.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 14),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() => _barIdx = i);
+                        acts[i].$4();
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        curve: Curves.easeOutCubic,
+                        width: 132,
+                        height: 96,
+                        transform: i == idx ? (Matrix4.identity()..translate(0.0, -6.0)) : Matrix4.identity(),
+                        decoration: BoxDecoration(
+                          color: i == idx ? null : TP.chCellCur,
+                          gradient: i == idx ? TP.silver : null,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: i == idx ? Colors.transparent : const Color(0x2EC9D2DC)),
+                          boxShadow: i == idx ? const [BoxShadow(color: Color(0x80000000), blurRadius: 20, offset: Offset(0, 10))] : null,
+                        ),
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Icon(acts[i].$1, size: 32, color: acts[i].$3 ?? (i == idx ? const Color(0xFF050B14) : TP.text)),
+                          const SizedBox(height: 6),
+                          Text(acts[i].$2,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: ts(15.5, w: i == idx ? FontWeight.w800 : FontWeight.w600, c: i == idx ? const Color(0xFF050B14) : TP.text)),
+                          const SizedBox(height: 6),
+                          Container(
+                            width: 26,
+                            height: 3,
+                            decoration: BoxDecoration(color: i == idx ? TP.orange : Colors.transparent, borderRadius: BorderRadius.circular(2)),
                           ),
-                    ]),
-                  ),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ]),
                 ),
               ]),
             ),
@@ -2685,7 +2794,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _settingsPanel() {
     final items = _settings;
     final idx = clampI(setIdx, 0, items.isEmpty ? 0 : items.length - 1);
-    if (setPage == 'channel' && _panelFrom == Area.guide) return _quickMenu(items, idx);
+    if (_barMode) return _actionBar();
     return Positioned.fill(
       child: Stack(children: [
         // tap the uncovered part of the screen to close
