@@ -26,6 +26,25 @@ class _LoginScreenState extends State<LoginScreen> {
   final _pass = TextEditingController();
   bool _busy = false;
   String? _err;
+  bool _showPass = false;
+
+  // what's being typed, shown big at the top so the TV keyboard can't hide it
+  String? _typingLabel;
+  TextEditingController? _typingCtl;
+  bool _typingSecret = false;
+
+  void _onTyping(String label, TextEditingController c, bool secret, bool on) {
+    setState(() {
+      if (on) {
+        _typingLabel = label;
+        _typingCtl = c;
+        _typingSecret = secret;
+      } else if (identical(_typingCtl, c)) {
+        _typingLabel = null;
+        _typingCtl = null;
+      }
+    });
+  }
 
   bool get _editing => widget.editIndex != null;
 
@@ -106,7 +125,8 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 6),
         _RemoteField(
           controller: c,
-          obscure: obscure,
+          obscure: obscure && !_showPass,
+          onTyping: (on) => _onTyping(label, c, obscure, on),
           autofocus: autofocus,
           action: action,
           decoration: _dec(hint),
@@ -150,6 +170,24 @@ class _LoginScreenState extends State<LoginScreen> {
           _field('Server URL', _server, hint: 'http://provider.com:8080', autofocus: true),
           _field('Username', _user),
           _field('Password', _pass, obscure: true, action: TextInputAction.next),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: TextButton.icon(
+                style: ButtonStyle(
+                  foregroundColor: const WidgetStatePropertyAll(Color(0xFFE7EDF4)),
+                  side: WidgetStateProperty.resolveWith(
+                    (st) => st.contains(WidgetState.focused) ? const BorderSide(color: TP.orange, width: 2) : BorderSide.none,
+                  ),
+                  textStyle: WidgetStatePropertyAll(ts(15, w: FontWeight.w600)),
+                ),
+                onPressed: () => setState(() => _showPass = !_showPass),
+                icon: Icon(_showPass ? Icons.visibility_off_rounded : Icons.visibility_rounded, size: 20),
+                label: Text(_showPass ? 'Hide password' : 'Show password'),
+              ),
+            ),
+          ),
           _field('Name (optional)', _name, hint: 'e.g. Main 4-screen', action: TextInputAction.done, onDone: _submit),
           const SizedBox(height: 4),
           Row(children: [
@@ -196,18 +234,49 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Container(
         decoration: TP.background,
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 56,
-                runSpacing: 28,
-                children: [brand, form],
+          child: Stack(children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 56,
+                  runSpacing: 28,
+                  children: [brand, form],
+                ),
               ),
             ),
-          ),
+            if (_typingCtl != null)
+              Positioned(
+                top: 16,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 760),
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xF20F2036),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: TP.orange, width: 2),
+                      boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 24, offset: Offset(0, 8))],
+                    ),
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: _typingCtl!,
+                      builder: (context, v, _) {
+                        final shown = _typingSecret && !_showPass ? '•' * v.text.length : v.text;
+                        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(_typingLabel ?? '', style: ts(15, w: FontWeight.w700, c: TP.orangeLight)),
+                          const SizedBox(height: 4),
+                          Text(shown.isEmpty ? ' ' : shown, style: ts(30, w: FontWeight.w700, c: Colors.white)),
+                        ]);
+                      },
+                    ),
+                  ),
+                ),
+              ),
+          ]),
         ),
       ),
     );
@@ -224,7 +293,9 @@ class _RemoteField extends StatefulWidget {
   final TextInputAction action;
   final InputDecoration decoration;
   final VoidCallback? onDone;
+  final void Function(bool typing)? onTyping;
   const _RemoteField({
+    this.onTyping,
     required this.controller,
     required this.obscure,
     required this.autofocus,
@@ -246,6 +317,7 @@ class _RemoteFieldState extends State<_RemoteField> {
   void initState() {
     super.initState();
     _node.addListener(() {
+      if (!_node.hasFocus) widget.onTyping?.call(false);
       if (!_node.hasFocus && _tv && _typing) setState(() => _typing = false);
     });
   }
@@ -258,6 +330,7 @@ class _RemoteFieldState extends State<_RemoteField> {
 
   void _startTyping() {
     if (!_typing) setState(() => _typing = true);
+    widget.onTyping?.call(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _node.requestFocus();
@@ -302,6 +375,7 @@ class _RemoteFieldState extends State<_RemoteField> {
       onTap: _startTyping,
       onSubmitted: (_) {
         if (_tv) setState(() => _typing = false);
+        widget.onTyping?.call(false);
         if (widget.onDone != null) {
           widget.onDone!();
         } else {
