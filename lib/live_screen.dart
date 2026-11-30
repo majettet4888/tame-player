@@ -607,6 +607,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             ];
           }(),
           _SetItem('Record', 'coming soon', (d) => _toast('Recording is coming in a future update'), button: true),
+          if (_optProg != null && !_optProg!.placeholder) ...[
+            _SetItem('Show details', '', (d) => _openShow(ch, _optProg!), button: true),
+            _SetItem('Find other airings', 'more times & channels', (d) {
+              final title = splitTag(_optProg!.title).$1;
+              _closeSettings();
+              _openInput('search', initial: title);
+              _onInputChanged(title);
+            }, button: true),
+          ],
           _SetItem(fav ? 'Remove from Favorites' : 'Add to Favorites', fav ? '♥' : '♡', (d) => _toggleFav(ch), button: true),
           _SetItem('Rename this channel', app.renames.containsKey(ch.id) ? 'renamed' : '', (d) {
             setState(() => area = Area.guide);
@@ -2167,7 +2176,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final sel = f && area != Area.guide;
     final fx = app.fx;
     final lift = focus && fx != 'off';
-    final radius = BorderRadius.circular(lift ? (fx == 'full' ? 9 : 7) : 0);
+    final radius = BorderRadius.circular(lift ? (fx == 'full' ? 9 : 7) : (roomy ? 5 : 0));
     final cut = p.start.isBefore(win);
     return Positioned(
       left: x,
@@ -2187,7 +2196,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOutCubic,
           child: Container(
-            margin: const EdgeInsets.only(right: 2),
+            margin: roomy ? const EdgeInsets.fromLTRB(0, 2, 4, 2) : const EdgeInsets.only(right: 2),
             decoration: BoxDecoration(
               color: focus ? null : (isNow ? TP.cellNow : TP.cell),
               gradient: focus ? TP.silver : null,
@@ -2255,9 +2264,104 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
+  /// The long-press menu: a small card beside the show you're on.
+  Widget _quickMenu(List<_SetItem> items, int idx) {
+    final k = _panelK;
+    final ch = _optCh;
+    final p = _optProg;
+    final y = 300 + 36 + (row - top) * rowH; // top of the focused row (screen units)
+    double x = kChW;
+    if (p != null && p.start.isAfter(win)) x += p.start.difference(win).inSeconds / 60 * pxPerMin;
+    const w = 380.0;
+    final left = (x / k).clamp(16.0, sw / k - w - 16);
+    final below = y < sh * 0.55;
+    final (title, tag) = p == null ? ('', null) : splitTag(p.title);
+    return Positioned.fill(
+      child: Stack(children: [
+        Positioned.fill(child: GestureDetector(onTap: _closeSettings, child: Container(color: const Color(0x260A1626)))),
+        Positioned(
+          left: left,
+          width: w,
+          top: below ? (y + rowH) / k + 6 : null,
+          bottom: below ? null : (sh - y) / k + 6,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, child) =>
+                Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (below ? -10 : 10) * (1 - v)), child: child)),
+            child: Container(
+              constraints: BoxConstraints(maxHeight: (below ? sh - y - rowH : y) / k - 24),
+              padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+              decoration: BoxDecoration(
+                color: const Color(0xF2182E4C),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0x40C9D2DC)),
+                boxShadow: const [BoxShadow(color: Color(0xB3000000), blurRadius: 34, offset: Offset(0, 14))],
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Flexible(
+                        child: Text(title.isEmpty && ch != null ? app.nameOf(ch) : title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(18, w: FontWeight.w800)),
+                      ),
+                      if (tag != null) ...[const SizedBox(width: 8), TagPill(tag)],
+                    ]),
+                    if (ch != null)
+                      Text(
+                        '${ch.num} · ${app.nameOf(ch)}${p != null && !p.placeholder ? '  ·  ${fmt(p.start)} – ${fmt(p.end)}' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ts(13, c: TP.dim2),
+                      ),
+                  ]),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (var i = 0; i < items.length; i++)
+                        if (!items[i].header && !items[i].note)
+                          LiftItem(
+                            key: i == idx ? _setFocusKey : null,
+                            focused: i == idx,
+                            fx: app.fx,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            onTap: () {
+                              setState(() => setIdx = i);
+                              _act('ok');
+                            },
+                            child: Row(children: [
+                              Expanded(
+                                child: Text(items[i].label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ts(16, w: FontWeight.w600, c: i == idx ? const Color(0xFF050B14) : TP.text)),
+                              ),
+                              if (items[i].value.isNotEmpty)
+                                Text(items[i].value,
+                                    maxLines: 1,
+                                    style: ts(13, c: i == idx ? const Color(0xFF3A4B5E) : TP.dim2)),
+                            ]),
+                          ),
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  double get _panelK => const {'medium': 1.12, 'large': 1.25, 'xl': 1.4}[app.opt('guidesize', _defSize)] ?? 1.0;
+
   /// Draws a panel larger, to match the Guide text size setting.
   Widget _big(Widget panel) {
-    final k = const {'medium': 1.12, 'large': 1.25, 'xl': 1.4}[app.opt('guidesize', _defSize)] ?? 1.0;
+    final k = _panelK;
     if (k == 1.0) return panel;
     return Positioned.fill(
       child: FittedBox(
@@ -2581,6 +2685,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _settingsPanel() {
     final items = _settings;
     final idx = clampI(setIdx, 0, items.isEmpty ? 0 : items.length - 1);
+    if (setPage == 'channel' && _panelFrom == Area.guide) return _quickMenu(items, idx);
     return Positioned.fill(
       child: Stack(children: [
         // tap the uncovered part of the screen to close
