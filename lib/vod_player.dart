@@ -49,7 +49,7 @@ class _VodPlayerState extends State<VodPlayer> {
   void initState() {
     super.initState();
     player = Player(configuration: const PlayerConfiguration(bufferSize: 64 * 1024 * 1024));
-    vc = VideoController(player);
+    vc = VideoController(player, configuration: videoConfig(widget.app));
     _subs.add(player.stream.position.listen((p) {
       if (mounted) setState(() => pos = p);
     }));

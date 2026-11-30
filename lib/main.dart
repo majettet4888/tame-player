@@ -80,7 +80,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    c = AnimationController(vsync: this, duration: const Duration(milliseconds: 10000));
+    c = AnimationController(vsync: this, duration: const Duration(milliseconds: 8000));
     lights = AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
     _run();
     _playSound();
@@ -88,8 +88,8 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
 
   Future<void> _run() async {
     await c.animateTo(0.86);
-    // hold on the logo until the channels have loaded (up to 12 more seconds)
-    final until = DateTime.now().add(const Duration(seconds: 12));
+    // wait on the logo only briefly for the channels; the guide shows its own loading after that
+    final until = DateTime.now().add(const Duration(seconds: 2));
     while (mounted && (!widget.app.ready || widget.app.loading) && DateTime.now().isBefore(until)) {
       await Future.delayed(const Duration(milliseconds: 150));
     }

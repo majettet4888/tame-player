@@ -130,8 +130,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     super.initState();
     const bufMb = {'normal': 32, 'large': 64, 'xl': 128};
     player = Player(configuration: PlayerConfiguration(bufferSize: (bufMb[app.opt('buf', 'normal')] ?? 32) * 1024 * 1024));
-    vc = VideoController(player,
-        configuration: VideoControllerConfiguration(enableHardwareAcceleration: app.opt('hw', 'on') == 'on'));
+    vc = VideoController(player, configuration: videoConfig(app));
     stripes = AnimationController(vsync: this, duration: const Duration(seconds: 7))..repeat();
     _subs.add(player.stream.buffering.listen((b) {
       if (mounted) setState(() => buffering = b);
@@ -265,6 +264,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final ahead = app.opt('ahead', '30');
     final props = <String, String>{
       'cache': 'yes',
+      'demuxer-lavf-probesize': '1000000',
+      'demuxer-lavf-analyzeduration': '1.5',
+      'cache-pause-initial': 'no',
+      'cache-pause-wait': '1',
       'cache-secs': ahead,
       'demuxer-readahead-secs': ahead,
       'network-timeout': app.opt('timeout', '20'),
@@ -494,10 +497,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   void _openVod(bool series) {
     final wasPlaying = playingId != null && !paused;
-    if (wasPlaying) player.pause();
+    // stop (not just pause) so the movie gets the TV box's video decoder
+    if (wasPlaying) player.stop();
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => VodScreen(app: app, series: series))).then((_) {
       if (!mounted) return;
-      if (wasPlaying) player.play();
+      if (wasPlaying) _open();
       _focus.requestFocus();
     });
   }
@@ -776,6 +780,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _choice('Info bar stays for', 'osd', '5', const {'3': '3 sec', '5': '5 sec', '8': '8 sec', '15': '15 sec'}),
       _choice('Buffer size', 'buf', 'normal', const {'normal': 'Normal', 'large': 'Large', 'xl': 'Extra large'}, note: 'restart'),
       _choice('Hardware decoding', 'hw', 'on', const {'on': 'On', 'off': 'Off'}, note: 'after restart'),
+      if (Platform.isAndroid)
+        _choice('Video output', 'vout', 'fast', const {'fast': 'Fast (TV boxes)', 'compat': 'Compatible'},
+            note: 'after restart'),
       _choice('Deinterlace', 'deint', 'no', const {'no': 'Off', 'yes': 'On'}, engine: true),
       _choice('Audio language', 'alang', 'eng,en',
           const {'eng,en': 'English', 'spa,es': 'Spanish', 'fre,fra,fr': 'French', 'por,pt': 'Portuguese', '': 'Default'},
@@ -1109,6 +1116,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (area == Area.input) return KeyEventResult.ignored; // the text box handles its own keys
     final k = e.logicalKey;
+    if (e is KeyRepeatEvent &&
+        (k == LogicalKeyboardKey.goBack || k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.backspace)) {
+      return KeyEventResult.handled;
+    }
     // OK: a short press acts on release; holding it opens the options (like TiviMate)
     if (_isOkKey(k)) {
       if (e is KeyDownEvent) {
