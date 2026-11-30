@@ -2119,8 +2119,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         child: Row(children: [
           if (app.opt('nums', 'on') == 'on') ...[
             SizedBox(
-              width: 40,
-              child: Text('${ch.num}', textAlign: TextAlign.right, style:gs(15, w: FontWeight.w600, c: const Color(0xFFB3C3D4))),
+              width: 40 * guideScale + (ch.num >= 1000 ? 12 : 0),
+              child: Text('${ch.num}', maxLines: 1, softWrap: false, textAlign: TextAlign.right, style:gs(15, w: FontWeight.w600, c: const Color(0xFFB3C3D4))),
             ),
             const SizedBox(width: 10),
           ] else

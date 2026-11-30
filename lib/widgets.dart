@@ -233,13 +233,21 @@ class FavHeart extends StatelessWidget {
 /// Splits a provider tag like "ᴺᵉʷ" or "ᴸᶦᵛᵉ" (tiny raised letters) off the end of a show title.
 /// Returns the clean title and the tag word (NEW, LIVE, …) or null.
 (String, String?) splitTag(String title) {
-  final m = RegExp(r'\s*([\u1D2C-\u1D6A\u1D9B-\u1DBF\u02B0-\u02FF\u2070-\u209F]{2,})\s*$').firstMatch(title);
+  // tiny raised letters (ᴺᵉʷ) and small capitals (ʟɪᴠᴇ) that providers add to titles
+  final m = RegExp(r'\s*([\u0250-\u02FF\u1D00-\u1DBF\u2070-\u209F\u2C7C\u2C7D\uA7F8-\uA7FF]{2,})\s*$').firstMatch(title);
   if (m == null) return (title, null);
-  const map = {
-    'ᴺᵉʷ': 'NEW', 'ᴸᶦᵛᵉ': 'LIVE', 'ᴸᴵⱽᴱ': 'LIVE', 'ᴺᴱᵂ': 'NEW', 'ᴾᴿᴱᴹᴵᴱᴿᴱ': 'PREMIERE', 'ᴾʳᵉᵐᶦᵉʳᵉ': 'PREMIERE',
+  const letters = {
+    'ᴬ': 'A', 'ᵃ': 'A', 'ᴀ': 'A', 'ᴮ': 'B', 'ᵇ': 'B', 'ʙ': 'B', 'ᶜ': 'C', 'ᴄ': 'C', 'ᴰ': 'D', 'ᵈ': 'D', 'ᴅ': 'D',
+    'ᴱ': 'E', 'ᵉ': 'E', 'ᴇ': 'E', 'ᶠ': 'F', 'ꜰ': 'F', 'ᴳ': 'G', 'ᵍ': 'G', 'ɢ': 'G', 'ᴴ': 'H', 'ʰ': 'H', 'ʜ': 'H',
+    'ᴵ': 'I', 'ᶦ': 'I', 'ⁱ': 'I', 'ɪ': 'I', 'ᴶ': 'J', 'ʲ': 'J', 'ᴊ': 'J', 'ᴷ': 'K', 'ᵏ': 'K', 'ᴋ': 'K',
+    'ᴸ': 'L', 'ˡ': 'L', 'ʟ': 'L', 'ᴹ': 'M', 'ᵐ': 'M', 'ᴍ': 'M', 'ᴺ': 'N', 'ⁿ': 'N', 'ɴ': 'N', 'ᴼ': 'O', 'ᵒ': 'O', 'ᴏ': 'O',
+    'ᴾ': 'P', 'ᵖ': 'P', 'ᴘ': 'P', 'ᴿ': 'R', 'ʳ': 'R', 'ʀ': 'R', 'ˢ': 'S', 'ꜱ': 'S', 'ᵀ': 'T', 'ᵗ': 'T', 'ᴛ': 'T',
+    'ᵁ': 'U', 'ᵘ': 'U', 'ᴜ': 'U', 'ⱽ': 'V', 'ᵛ': 'V', 'ᴠ': 'V', 'ᵂ': 'W', 'ʷ': 'W', 'ᴡ': 'W', 'ˣ': 'X', 'ʸ': 'Y', 'ʏ': 'Y', 'ᶻ': 'Z', 'ᴢ': 'Z',
   };
   final raw = m.group(1)!;
-  return (title.substring(0, m.start).trimRight(), map[raw] ?? raw);
+  final word = raw.split('').map((c) => letters[c] ?? '').join();
+  if (word.length < 2) return (title, null);
+  return (title.substring(0, m.start).trimRight(), word);
 }
 
 /// Small orange tag shown after a show title (NEW, LIVE…).
