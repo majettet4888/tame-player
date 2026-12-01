@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -107,13 +108,9 @@ class Kbd extends StatelessWidget {
   const Kbd(this.k, this.label, {super.key});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-          decoration: BoxDecoration(color: TP.kbd, borderRadius: BorderRadius.circular(4)),
-          child: Text(k, style: ts(12, w: FontWeight.w700)),
-        ),
-        const SizedBox(width: 6),
-        Text(label, style: ts(14, c: TP.dim)),
+        KeyCap(k),
+        const SizedBox(width: 7),
+        Text(label, style: ts(16, c: const Color(0xFFDCE6F4))),
       ]);
 }
 
@@ -187,7 +184,7 @@ class LiftItem extends StatelessWidget {
               Padding(
                 padding: padding,
                 child: DefaultTextStyle(
-                  style: ts(18, w: focused ? FontWeight.w700 : FontWeight.w400, c: focused ? const Color(0xFF050B14) : TP.text),
+                  style: ts(20, w: focused ? FontWeight.w800 : FontWeight.w500, c: focused ? TP.selText : TP.text),
                   child: child,
                 ),
               ),
@@ -200,7 +197,7 @@ class LiftItem extends StatelessWidget {
 }
 
 
-const kHeart = Color(0xFFFF4D6A);
+const kHeart = TP.orange;
 
 /// Small heart that "fills in" with a little pop when a channel becomes a favorite.
 class FavHeart extends StatelessWidget {
@@ -278,4 +275,80 @@ VideoControllerConfiguration videoConfig(AppState app) {
     return const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec');
   }
   return VideoControllerConfiguration(enableHardwareAcceleration: hw);
+}
+
+
+/// A remote button drawn as a thin glowing-blue outline with a white arrow or label inside.
+class KeyCap extends StatelessWidget {
+  final String k;
+  const KeyCap(this.k, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    const icons = {
+      '◀': Icons.arrow_left_rounded,
+      '▶': Icons.arrow_right_rounded,
+      '▲▼': Icons.unfold_more_rounded,
+      '▲': Icons.arrow_drop_up_rounded,
+      '▼': Icons.arrow_drop_down_rounded,
+    };
+    final ic = icons[k];
+    return Container(
+      height: 24,
+      constraints: const BoxConstraints(minWidth: 30),
+      padding: EdgeInsets.symmetric(horizontal: ic == null ? 7 : 2),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: TP.glow, width: 1.5)),
+      child: ic != null ? Icon(ic, size: 22, color: Colors.white) : Text(k, style: ts(13, w: FontWeight.w800, c: Colors.white)),
+    );
+  }
+}
+
+/// The glowing blue dot that marks the channel that's playing.
+class GlowDot extends StatelessWidget {
+  final double size;
+  const GlowDot({super.key, this.size = 12});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(colors: [Color(0xFF9CC4FF), Color(0xFF9CC4FF), Color(0xFF2F6DFF)], stops: [0, 0.32, 0.4]),
+          boxShadow: [BoxShadow(color: Color(0xCC3F7DFF), blurRadius: 10)],
+        ),
+      );
+}
+
+/// Little bouncing sound bars shown next to "Playing".
+class PlayingBars extends StatefulWidget {
+  final Color color;
+  const PlayingBars({super.key, this.color = TP.softBlue});
+  @override
+  State<PlayingBars> createState() => _PlayingBarsState();
+}
+
+class _PlayingBarsState extends State<PlayingBars> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => SizedBox(
+          width: 16,
+          height: 18,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            for (final ph in const [0.0, 0.4, 0.7])
+              Container(
+                width: 3.5,
+                height: 4 + 14 * (0.5 + 0.5 * math.sin((_c.value + ph) * 2 * math.pi)),
+                decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(1.5)),
+              ),
+          ]),
+        ),
+      );
 }

@@ -45,6 +45,30 @@ class _VodPlayerState extends State<VodPlayer> {
   Timer? _osdTimer, _saveTimer;
   DateTime _lastBack = DateTime(2000);
 
+  /// Tunes the engine for quick starts, then opens the title (resuming right at the saved spot).
+  Future<void> _start() async {
+    try {
+      final d = player.platform as dynamic;
+      final props = <String, String>{
+        'cache': 'yes',
+        'cache-pause-initial': 'no',
+        'cache-pause-wait': '1',
+        'demuxer-readahead-secs': '20',
+        'network-timeout': widget.app.opt('timeout', '20'),
+        'user-agent': widget.app.opt('ua', 'tame') == 'vlc' ? 'VLC/3.0.20 LibVLC/3.0.20' : 'TamePlayer/0.1',
+        'alang': widget.app.opt('alang', 'eng,en'),
+        if (widget.startAt > 5) 'start': '${widget.startAt}',
+      };
+      for (final e in props.entries) {
+        try {
+          await d.setProperty(e.key, e.value);
+        } catch (_) {}
+      }
+      if (widget.startAt > 5) _seeked = true;
+    } catch (_) {}
+    if (mounted) await player.open(Media(widget.url));
+  }
+
   @override
   void initState() {
     super.initState();
@@ -56,7 +80,7 @@ class _VodPlayerState extends State<VodPlayer> {
     _subs.add(player.stream.duration.listen((d) {
       if (!mounted) return;
       setState(() => total = d);
-      if (!_seeked && d > Duration.zero && widget.startAt > 5) {
+      if (!_seeked && d > Duration.zero && widget.startAt > 5 && pos < const Duration(seconds: 3)) {
         _seeked = true;
         player.seek(Duration(seconds: widget.startAt));
       }
@@ -76,7 +100,7 @@ class _VodPlayerState extends State<VodPlayer> {
         if (mounted) Navigator.of(context).maybePop();
       }
     }));
-    player.open(Media(widget.url));
+    _start();
     _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());
     _showOsd();
   }

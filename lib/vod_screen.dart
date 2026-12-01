@@ -543,7 +543,7 @@ class _VodScreenState extends State<VodScreen> {
                             child: Text(cats[i].name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: ts(17, w: f ? FontWeight.w700 : FontWeight.w400, c: f && zone == 'cats' ? const Color(0xFF050B14) : TP.text)),
+                                style: ts(17, w: f ? FontWeight.w700 : FontWeight.w400, c: f && zone == 'cats' ? TP.selText : TP.text)),
                           ),
                         ]),
                       );
@@ -666,7 +666,15 @@ class _VodScreenState extends State<VodScreen> {
     );
     final p = v.poster;
     if (p == null) return fallback;
-    return Image.network(p, fit: BoxFit.cover, errorBuilder: (ctx, err, st) => fallback);
+    // decode posters at the size they're shown (much faster than full-size artwork), fade in when ready
+    return Image.network(
+      p,
+      fit: BoxFit.cover,
+      cacheWidth: 360,
+      filterQuality: FilterQuality.medium,
+      frameBuilder: (ctx, child, frame, sync) => sync || frame != null ? child : fallback,
+      errorBuilder: (ctx, err, st) => fallback,
+    );
   }
 
   Widget _detail() {
@@ -799,14 +807,14 @@ class _VodScreenState extends State<VodScreen> {
                           child: Text(eps[i].title.isEmpty ? 'Episode ${eps[i].number}' : eps[i].title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: ts(17, w: FontWeight.w600, c: dzone == 'eps' && i == epIdx ? const Color(0xFF050B14) : TP.text)),
+                              style: ts(17, w: FontWeight.w600, c: dzone == 'eps' && i == epIdx ? TP.selText : TP.text)),
                         ),
                         if (app.vodPos('e${eps[i].id}') > 30)
                           Text('  resume ${hms(Duration(seconds: app.vodPos('e${eps[i].id}')))}',
-                              style: ts(14, c: dzone == 'eps' && i == epIdx ? const Color(0xFF1B2B3D) : TP.orangeLight)),
+                              style: ts(14, c: dzone == 'eps' && i == epIdx ? TP.selSub : TP.orangeLight)),
                         if (eps[i].seconds > 0)
                           Text('  ${eps[i].seconds ~/ 60}m',
-                              style: ts(14, c: dzone == 'eps' && i == epIdx ? const Color(0xFF1B2B3D) : TP.dim2)),
+                              style: ts(14, c: dzone == 'eps' && i == epIdx ? TP.selSub : TP.dim2)),
                       ]),
                     ),
                   ),

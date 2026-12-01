@@ -168,14 +168,20 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                     final r = math.min(box.maxWidth, box.maxHeight);
                     final strength = inT * (0.75 + 0.25 * math.sin(l * 3));
                     return Container(
-                      color: TP.bgBot,
+                      color: Colors.white,
                       child: Stack(children: [
-                        Positioned.fill(child: Container(decoration: TP.background)),
+                        // white opening screen, like the original Tamé icon
+                        Positioned.fill(
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              gradient: RadialGradient(radius: 1.1, colors: [Color(0xFFFFFFFF), Color(0xFFE9EEF6)], stops: [0.45, 1]),
+                            ),
+                          ),
+                        ),
                         // subtle drifting lights behind the logo
-                        _glow(TP.orange, r * 0.85, Offset(cx + r * 0.16 * math.cos(l), cy + r * 0.08 * math.sin(l)), strength * 0.9),
+                        _glow(TP.orange, r * 0.85, Offset(cx + r * 0.16 * math.cos(l), cy + r * 0.08 * math.sin(l)), strength * 0.35),
                         _glow(const Color(0xFF3A8DFF), r * 0.95, Offset(cx - r * 0.18 * math.cos(l + 1), cy - r * 0.09 * math.sin(l + 1)),
-                            strength),
-                        _glow(const Color(0xFFFFB347), r * 0.35, Offset(cx + r * 0.05 * math.sin(l * 2), cy), strength * 0.6),
+                            strength * 0.4),
                         Center(
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
                             Transform.scale(scale: scale, child: Image.asset('assets/logo.png', width: 210)),
@@ -184,7 +190,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                               opacity: nameIn * (1 - _c01(grow * 2.5)),
                               child: Transform.translate(
                                 offset: Offset(0, 12 * (1 - nameIn)),
-                                child: const BrandName(size: 44),
+                                child: const Wordmark(size: 92, onWhite: true, align: CrossAxisAlignment.center),
                               ),
                             ),
                           ]),
