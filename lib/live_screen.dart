@@ -1897,17 +1897,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       height: 258,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 1),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: TP.glow, width: 1.5),
-              color: const Color(0x225C9DFF),
-            ),
-            child: Text('${ch.num}', style: ts(22, w: FontWeight.w800)),
-          ),
-          const SizedBox(width: 10),
-          Flexible(child: Text(app.nameOf(ch), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(22, c: const Color(0xFFDCE7F7)))),
+          // channel line: plain grey text, no box
+          Flexible(
+              child: Text('${ch.num}  ·  ${app.nameOf(ch)}',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(19, w: FontWeight.w500, c: TP.greyText))),
           if (ch.catchup) ...[
             const SizedBox(width: 12),
             const Icon(Icons.history_rounded, size: 22, color: TP.softBlue),
@@ -1916,23 +1909,24 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavHeart(on: true, size: 26)),
           if (ch.id == playingId) ...[
             const SizedBox(width: 14),
-            const PlayingBars(),
-            Text(' Playing', style: ts(19, w: FontWeight.w800, c: TP.softBlue)),
+            const PlayingBars(color: TP.softGold),
+            Text('  Playing', style: ts(18, w: FontWeight.w500, c: TP.softGold)),
           ],
         ]),
         const SizedBox(height: 8),
         Builder(builder: (context) {
-          final (title, tag) = splitTag(p.title);
+          final (t0, tag) = splitTag(p.title);
+          final title = p.placeholder && p.title == 'No program information' ? app.nameOf(ch) : t0;
           return Row(children: [
-            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(40, w: FontWeight.w800))),
-            if (tag != null) ...[const SizedBox(width: 12), TagPill(tag, scale: 1.5)],
+            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(40, w: FontWeight.w600))),
+            if (tag != null) ...[const SizedBox(width: 8), TagPill(tag, scale: 1.6)],
           ]);
         }),
         const SizedBox(height: 6),
         Row(children: [
           if (live) _liveBadge(),
           if (live) const SizedBox(width: 10),
-          Text('${fmt(p.start)} – ${fmt(p.end)} · $meta', style: ts(21, c: const Color(0xFFE3ECF8))),
+          Text('${fmt(p.start)} – ${fmt(p.end)}  ·  $meta', style: ts(20, c: const Color(0xFFE3ECF8))),
         ]),
         if (live) Padding(padding: const EdgeInsets.only(top: 12), child: progressBar(520, progress(p, now))),
         if (!identical(nx, p))
@@ -1940,15 +1934,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             padding: const EdgeInsets.only(top: 12),
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: 'NEXT: ', style: ts(21, w: FontWeight.w800, c: TP.red)),
-                TextSpan(text: '${fmt(nx.start)} ${splitTag(nx.title).$1}', style: ts(21, c: const Color(0xFFEEF3FA))),
+                TextSpan(text: 'Next  ', style: ts(20, w: FontWeight.w500, c: TP.greyText)),
+                TextSpan(text: '${fmt(nx.start)} ${splitTag(nx.title).$1}', style: ts(20, c: const Color(0xFFEEF3FA))),
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
         const SizedBox(height: 10),
-        Text(p.desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(19, c: const Color(0xFFDCE6F4), h: 1.4)),
+        Text(p.desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(18, c: TP.greyText, h: 1.4)),
       ]),
     );
   }
@@ -1960,7 +1954,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           borderRadius: BorderRadius.circular(6),
           boxShadow: const [BoxShadow(color: Color(0x73E04848), blurRadius: 12, offset: Offset(0, 4))],
         ),
-        child: Text('LIVE', style: ts(15, w: FontWeight.w800, c: Colors.white)),
+        child: Text('LIVE', style: ts(14, w: FontWeight.w600, c: Colors.white)),
       );
 
   Widget _brand() {
@@ -1974,14 +1968,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       child: Column(children: [
         Image.asset('assets/logo.png', width: 96),
         const SizedBox(height: 6),
-        Text(fmt(n), style: ts(36, w: FontWeight.w800)),
+        Text(fmt(n), style: ts(34, w: FontWeight.w500)),
         Builder(builder: (context) {
           // the date follows the part of the guide you're looking at
           final v = cursor.isAfter(n) ? cursor : n;
           final other = v.year != n.year || v.month != n.month || v.day != n.day;
           final label = '${days[v.weekday - 1]}, ${months[v.month - 1]} ${v.day}';
           // everyday date in soft blue; bold deeper orange when you're looking at another day
-          return Text(label, style: ts(20, w: other ? FontWeight.w800 : FontWeight.w700, c: other ? TP.orangeDeep : TP.softBlue));
+          return Text(label, style: ts(19, w: other ? FontWeight.w600 : FontWeight.w400, c: other ? TP.orangeDeep : TP.greyText));
         }),
       ]),
     );
@@ -2010,16 +2004,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       rowW.add(Positioned(
         left: x,
         top: 0,
-        width: 2,
+        width: 1.5,
         height: rowH * nRows,
-        child: IgnorePointer(
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Color(0xFFF0962F),
-              boxShadow: [BoxShadow(color: Color(0xFFF0962F), blurRadius: 10)],
-            ),
-          ),
-        ),
+        child: const IgnorePointer(child: ColoredBox(color: Color(0x8CF0962F))),
       ));
     }
     if (focusedRow != null) rowW.add(focusedRow);
@@ -2033,9 +2020,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         rowW.add(Positioned(
           left: x,
           top: (row - top) * rowH,
-          width: 2,
+          width: 1.5,
           height: rowH,
-          child: const IgnorePointer(child: ColoredBox(color: Color(0xFFF0962F))),
+          child: const IgnorePointer(child: ColoredBox(color: Color(0x8CF0962F))),
         ));
       }
     }
@@ -2081,7 +2068,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         const SizedBox(width: 10),
                         Flexible(
                           child: Text(catName.toUpperCase(),
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style:gs(15, w: FontWeight.w700, c: TP.orange)),
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style:gs(15, w: FontWeight.w500, c: TP.orange)),
                         ),
                       ]),
                     ),
@@ -2107,7 +2094,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         final isNow = !n.isBefore(t) && n.isBefore(t.add(const Duration(minutes: 30)));
                         return Text(showDay ? '${wd[t.weekday - 1]} ${fmt(t)}' : fmt(t),
                             style: gs(15,
-                                w: showDay || isNow ? FontWeight.w800 : FontWeight.w500,
+                                w: showDay || isNow ? FontWeight.w500 : FontWeight.w400,
                                 c: showDay ? TP.orangeDeep : (isNow ? Colors.white : const Color(0xFFAFC2DE))));
                       }),
                     ),
@@ -2219,7 +2206,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (app.opt('nums', 'on') == 'on') ...[
             SizedBox(
               width: 40 * guideScale + (ch.num >= 1000 ? 12 : 0),
-              child: Text('${ch.num}', maxLines: 1, softWrap: false, textAlign: TextAlign.right, style:gs(15, w: FontWeight.w600, c: const Color(0xFFC3D2EA))),
+              child: Text('${ch.num}', maxLines: 1, softWrap: false, textAlign: TextAlign.right, style:gs(15, w: FontWeight.w400, c: TP.greyText)),
             ),
             const SizedBox(width: 10),
           ] else
@@ -2231,7 +2218,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           ],
           Expanded(
             child: Text(app.nameOf(ch),
-                maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis, style: gs(17, w: isCur ? FontWeight.w800 : FontWeight.w600)),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: gs(17, w: FontWeight.w500, h: 1.1)),
           ),
           if (ch.catchup) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.history_rounded, size: 17 * guideScale, color: TP.glow)),
           if (ch.id == playingId) Padding(padding: const EdgeInsets.only(left: 6), child: GlowDot(size: 12 * guideScale)),
@@ -2286,7 +2273,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   : null,
               boxShadow: lift
                   ? [BoxShadow(color: const Color(0x80000000), blurRadius: fx == 'full' ? 32 : 14, offset: Offset(0, fx == 'full' ? 16 : 7))]
-                  : null,
+                  : const [BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1.5))],
             ),
             child: ClipRRect(
               borderRadius: radius,
@@ -2295,6 +2282,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   const Positioned.fill(
                     child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: TP.sheen))),
                   ),
+                // thin lighter line along the top edge: a slightly raised, crisp tile
+                if (!focus)
+                  const Positioned(left: 0, right: 0, top: 0, height: 1, child: IgnorePointer(child: ColoredBox(color: Color(0x24FFFFFF)))),
                 Builder(builder: (context) {
                   final (title, _) = splitTag(p.title);
                   // short boxes (about 30 minutes or less) show just the title, so they aren't crammed
@@ -2302,7 +2292,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   // boxes too narrow to read stay blank (you see the name at the top when you land on one)
                   if (w < 62 * guideScale) return const SizedBox.shrink();
                   final titleStyle = gs(16,
-                      w: focus ? FontWeight.w800 : FontWeight.w600,
+                      w: FontWeight.w500,
                       c: focus ? TP.selText : (p.placeholder ? const Color(0xFF9DB0C4) : TP.text),
                       h: 1.15);
                   final titleRow = Row(children: [
@@ -2313,7 +2303,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       ),
                     Flexible(
                       child: Text(
-                        '${cut ? '‹ ' : ''}$title',
+                        '${cut ? '‹ ' : ''}${p.placeholder && p.title == 'No program information' ? app.nameOf(list[r]) : title}',
                         maxLines: showTime ? 1 : 2,
                         softWrap: !showTime,
                         overflow: TextOverflow.ellipsis,
@@ -2711,20 +2701,19 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               stops: [0, 0.5, 1],
             ),
           ),
-          child: Row(children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), border: Border.all(color: const Color(0xCCFFFFFF))),
-              child: Text('${ch.num}', style: ts(13, w: FontWeight.w700, c: Colors.white)),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                p.placeholder ? app.nameOf(ch) : '${app.nameOf(ch)}  ·  ${splitTag(p.title).$1}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ts(15, w: FontWeight.w700, c: Colors.white),
-              ),
+          // "Now playing" in soft gold over a dark fade, channel and show in white under it (no boxes)
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              const PlayingBars(color: TP.softGold),
+              const SizedBox(width: 8),
+              Text('Now playing', style: ts(14, w: FontWeight.w500, c: TP.softGold)),
+            ]),
+            const SizedBox(height: 4),
+            Text(
+              p.placeholder ? '${ch.num}  ·  ${app.nameOf(ch)}' : '${ch.num}  ·  ${app.nameOf(ch)}  ·  ${splitTag(p.title).$1}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: ts(15, w: FontWeight.w500, c: Colors.white),
             ),
           ]),
         ),

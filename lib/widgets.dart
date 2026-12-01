@@ -252,17 +252,19 @@ class FavHeart extends StatelessWidget {
   return (title.substring(0, m.start).trimRight(), word);
 }
 
-/// Small orange tag shown after a show title (NEW, LIVE…).
+/// Small soft-gold word shown after a show title (New, Live…): no box, not bold.
 class TagPill extends StatelessWidget {
   final String text;
   final double scale;
   const TagPill(this.text, {super.key, this.scale = 1});
   @override
-  Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.symmetric(horizontal: 5 * scale, vertical: 1 * scale),
-        decoration: BoxDecoration(color: TP.orange, borderRadius: BorderRadius.circular(4 * scale)),
-        child: Text(text, style: ts(9.5 * scale, w: FontWeight.w800, c: const Color(0xFF1A1206))),
-      );
+  Widget build(BuildContext context) {
+    final word = text.isEmpty ? text : text[0].toUpperCase() + text.substring(1).toLowerCase();
+    return Transform.translate(
+      offset: Offset(0, -5 * scale),
+      child: Text(word, style: ts(10 * scale, w: FontWeight.w400, c: TP.softGold)),
+    );
+  }
 }
 
 
