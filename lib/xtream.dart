@@ -62,7 +62,9 @@ class VodItem {
   final String name, rating, year, ext, plot;
   final String? poster;
   final bool series;
+  final String catId;
   const VodItem({
+    this.catId = '',
     required this.id,
     required this.name,
     required this.rating,
@@ -208,7 +210,8 @@ class XtreamClient {
   }
 
   Future<List<VodItem>> vodList(String catId, {bool series = false}) async {
-    final j = await _get({'action': series ? 'get_series' : 'get_vod_streams', 'category_id': catId}, seconds: 60);
+    final j = await _get({'action': series ? 'get_series' : 'get_vod_streams', if (catId.isNotEmpty) 'category_id': catId},
+        seconds: catId.isEmpty ? 120 : 60);
     if (j is! List) return [];
     final out = <VodItem>[];
     for (final v in j) {
@@ -224,6 +227,7 @@ class XtreamClient {
         year: '${v['year'] ?? v['releaseDate'] ?? v['release_date'] ?? ''}'.trim(),
         ext: '${v['container_extension'] ?? 'mp4'}',
         series: series,
+        catId: '${v['category_id'] ?? ''}',
         plot: '${v['plot'] ?? ''}'.trim(),
       ));
     }

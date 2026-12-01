@@ -290,6 +290,8 @@ class KeyCap extends StatelessWidget {
       '▲▼': Icons.unfold_more_rounded,
       '▲': Icons.arrow_drop_up_rounded,
       '▼': Icons.arrow_drop_down_rounded,
+      '▲▼◀▶': Icons.open_with_rounded,
+      '⏪ ⏩': Icons.fast_forward_rounded,
     };
     final ic = icons[k];
     return Container(

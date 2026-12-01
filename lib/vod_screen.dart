@@ -75,7 +75,8 @@ class _VodScreenState extends State<VodScreen> {
     final c = client;
     if (c == null) return;
     try {
-      final l = await c.vodCategories(series: series);
+      final l = app.vodCats[series] ?? await c.vodCategories(series: series);
+      app.vodCats[series] = l;
       if (!mounted) return;
       setState(() {
         cats = l;
@@ -99,7 +100,7 @@ class _VodScreenState extends State<VodScreen> {
       gridIdx = 0;
       gridTop = 0;
     });
-    final cached = _cache[id];
+    final cached = _cache[id] ?? app.vodLists['$series:$id'];
     if (cached != null) {
       setState(() => items = cached);
       return;
@@ -111,6 +112,7 @@ class _VodScreenState extends State<VodScreen> {
     try {
       final l = await client!.vodList(id, series: series);
       _cache[id] = l;
+      app.vodLists['$series:$id'] = l;
       if (!mounted || catIdx != i) return;
       setState(() {
         items = l;
@@ -120,6 +122,19 @@ class _VodScreenState extends State<VodScreen> {
       if (!mounted) return;
       setState(() => loadingItems = false);
     }
+  }
+
+  /// Starts downloading the next two rows of posters before you scroll to them.
+  void _precacheAhead(int from) {
+    final to = (from + cols * 2).clamp(0, items.length).toInt();
+    final ctx = context;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (var i = from; i < to; i++) {
+        final p = items[i].poster;
+        if (p != null) precacheImage(ResizeImage(NetworkImage(p), width: 360), ctx, onError: (e, s) {});
+      }
+    });
   }
 
   // ---------------------------------------------------------------- details
@@ -582,6 +597,7 @@ class _VodScreenState extends State<VodScreen> {
       return Center(child: Text(cats.isEmpty ? '' : 'Nothing in this category.', style: ts(18, c: TP.dim2)));
     }
     final first = gridTop * cols, last = (first + cols * visRows).clamp(0, items.length).toInt();
+    _precacheAhead(last);
     return Listener(
       onPointerSignal: (e) {
         if (e is PointerScrollEvent) {

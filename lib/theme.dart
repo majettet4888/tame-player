@@ -2,49 +2,44 @@ import 'package:flutter/material.dart';
 
 /// Tame Player colors (taken from the logo: navy, silver, orange).
 class TP {
-  static const bgTop = Color(0xFF16306E);
-  static const bgMid = Color(0xFF0E1F4A);
-  static const bgBot = Color(0xFF0A173A);
-  static const panel = Color(0xFF123A9E);
-  static const chCell = Color(0xFF0E1F4A);
-  static const chCellCur = Color(0xFF0E1F4A);
-  static const cell = Color(0xFF1A3478);
-  static const cellNow = Color(0xFF1E3C88);
-  static const line = Color(0xFF0A1838);
-  static const hintBar = Color(0xFF0A1838);
-  static const kbd = Color(0xFF17306F);
+  static const bgTop = Color(0xFF1F3D61);
+  static const bgMid = Color(0xFF152B45);
+  static const bgBot = Color(0xFF0E1D31);
+  static const panel = Color(0xFF1D3758);
+  static const chCell = Color(0xFF0E1D31);
+  static const chCellCur = Color(0xFF0E1D31);
+  static const cell = Color(0xFF14273F);
+  static const cellNow = Color(0xFF1A314F);
+  static const line = Color(0xFF081221);
+  static const hintBar = Color(0xFF0B1728);
+  static const kbd = Color(0xFF2C4A70);
   static const orange = Color(0xFFE08A2C);
   static const orangeLight = Color(0xFFF3B064);
   static const red = Color(0xFFE04848);
   static const text = Color(0xFFE7EDF4);
   static const dim = Color(0xFFB3C3D4);
   static const dim2 = Color(0xFFBCCBDA);
-  static const silverTop = Color(0xFFFFFFFF);
-  static const silverBot = Color(0xFFDDE5EF);
+  static const silverTop = Color(0xFFF1F4F8);
+  static const silverBot = Color(0xFFC3CDD8);
   static const ink = Color(0xFF0A1422);
 
   // Tamé blues (from the original version)
   static const glow = Color(0xFF5C9DFF); // glowing blue: outlines, icons, dots
   static const softBlue = Color(0xFFBFD8FF); // date, NEXT, "Playing"
-  static const selText = Color(0xFF1E5BE6); // text on the white selection
-  static const selSub = Color(0xFF3E5D93); // second line on the white selection
+  static const selText = Color(0xFF050B14); // text on the white selection
+  static const selSub = Color(0xFF1B2B3D); // second line on the white selection
   static const tileEdge = Color(0x616EA5FF); // thin outline around guide tiles
   static const timeText = Color(0xFFC8D6EE); // start–end times in tiles
   static const orangeDeep = Color(0xFFFFA53A); // date when looking at another day
 
   /// The royal blue across the top: darker on the left (behind the preview), lighter on the right.
-  static const topBand = LinearGradient(
-    begin: Alignment(-1, -0.2),
-    end: Alignment(1, 0.2),
-    colors: [Color(0xFF1340B8), Color(0xFF1C55DA), Color(0xFF2D6CEC)],
-    stops: [0, 0.55, 1],
-  );
+  static const topBand = LinearGradient(colors: [Color(0xFF1846C6), Color(0xFF1846C6)]); // one solid royal blue
 
   /// Side panels, settings, details: the darker end of the top blue.
   static const panelGrad = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFF123A9E), Color(0xFF0F2E7E)],
+    colors: [Color(0xFF1D3758), Color(0xFF16304E)],
   );
 
   static const background = BoxDecoration(

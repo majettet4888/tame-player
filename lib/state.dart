@@ -150,6 +150,9 @@ class AppState extends ChangeNotifier {
       fullGuide = {};
       fullGuideLoaded = false;
       Future.delayed(const Duration(seconds: 8), loadFullGuide);
+      vodCats.clear();
+      vodLists.clear();
+      Future.delayed(const Duration(seconds: 20), preloadVod);
     } catch (e) {
       error = friendlyError(e);
     }
@@ -377,6 +380,34 @@ class AppState extends ChangeNotifier {
   }
 
   /// Downloads the provider's complete guide once, so search covers every channel and group.
+  // ---------------------------------------------------------------- movies & shows, fetched once in the background
+  final Map<bool, List<ChannelGroup>> vodCats = {};
+  final Map<String, List<VodItem>> vodLists = {}; // "series:catId" -> items
+  final Map<bool, Future<void>> _vodLoading = {};
+
+  /// Loads every movie and show list once, so switching categories is instant.
+  Future<void> preloadVod() async {
+    await Future.wait([_preloadVod(false), _preloadVod(true)]);
+  }
+
+  Future<void> _preloadVod(bool series) => _vodLoading[series] ??= () async {
+        final c = client;
+        if (c == null) return;
+        try {
+          vodCats[series] ??= await c.vodCategories(series: series);
+          final all = await c.vodList('', series: series); // one request for everything
+          final by = <String, List<VodItem>>{};
+          for (final v in all) {
+            (by[v.catId] ??= []).add(v);
+          }
+          if (by.length > 1 || (by.isNotEmpty && by.keys.first.isNotEmpty)) {
+            by.forEach((k, l) => vodLists['$series:$k'] = l);
+          }
+        } catch (_) {
+          _vodLoading.remove(series); // try again next time
+        }
+      }();
+
   Future<void> loadFullGuide() async {
     final c = client;
     if (c == null || fullGuideLoading || fullGuideLoaded || channels.isEmpty) return;

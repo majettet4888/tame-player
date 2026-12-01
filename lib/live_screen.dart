@@ -343,10 +343,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     catIdx = clampI(i, 0, cats.length - 1);
     _catId = cats[catIdx].id;
     list = app.listFor(cats[catIdx]);
-    final p = list.indexWhere((c) => c.id == playingId);
-    row = p >= 0 ? p : 0;
-    top = row - 2;
-    _fixTop();
+    // every group opens at its first channel, like a regular TV guide
+    row = 0;
+    top = 0;
+    _past = false;
     cursor = DateTime.now();
     win = floor30(cursor);
   }
@@ -1728,8 +1728,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xB36EA5FF), width: 1.5),
-                color: const Color(0xFA0B1A40),
+                border: Border.all(color: const Color(0x40C9D2DC), width: 1.5),
+                color: const Color(0xFA152B45),
                 boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 14))],
               ),
               child: Row(children: [
@@ -1932,7 +1932,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             padding: const EdgeInsets.only(top: 12),
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: 'NEXT: ', style: ts(21, w: FontWeight.w800, c: TP.softBlue)),
+                TextSpan(text: 'NEXT: ', style: ts(21, w: FontWeight.w800, c: TP.red)),
                 TextSpan(text: '${fmt(nx.start)} ${splitTag(nx.title).$1}', style: ts(21, c: const Color(0xFFEEF3FA))),
               ]),
               maxLines: 1,
@@ -2043,8 +2043,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       height: sh - 330,
       child: Container(
         decoration: const BoxDecoration(
-          color: TP.bgMid,
-          border: Border(top: BorderSide(color: Color(0x406EA5FF))),
+          color: TP.bgBot,
+          border: Border(top: BorderSide(color: Color(0x1FC9D2DC))),
         ),
         child: Stack(clipBehavior: Clip.none, children: [
           // header
@@ -2054,7 +2054,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             width: sw,
             height: 36,
             child: Container(
-              decoration: const BoxDecoration(color: Color(0xFF0C1C44), border: Border(bottom: BorderSide(color: Color(0x406EA5FF)))),
+              decoration: const BoxDecoration(color: Color(0xFF0B1728), border: Border(bottom: BorderSide(color: Color(0x1FC9D2DC)))),
               child: Stack(children: [
                 Positioned(
                   left: 0,
@@ -2088,7 +2088,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     child: Container(
                       padding: const EdgeInsets.only(left: 10),
                       alignment: Alignment.centerLeft,
-                      decoration: const BoxDecoration(border: Border(left: BorderSide(color: Color(0x336EA5FF)))),
+                      decoration: const BoxDecoration(border: Border(left: BorderSide(color: Color(0x29C9D2DC)))),
                       child: Builder(builder: (context) {
                         final t = win.add(Duration(minutes: 30 * i));
                         final n = DateTime.now();
@@ -2203,7 +2203,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           color: TP.chCell,
           border: Border(
             left: BorderSide(color: isCur ? TP.orange : Colors.transparent, width: 4),
-            right: const BorderSide(color: Color(0x336EA5FF), width: 1),
+            right: const BorderSide(color: TP.line, width: 2),
           ),
         ),
         padding: const EdgeInsets.only(left: 4, right: 12),
@@ -2268,7 +2268,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               borderRadius: radius,
               border: sel
                   ? Border.all(color: const Color(0xB3E08A2C), width: 2)
-                  : (focus ? null : Border.all(color: TP.tileEdge, width: 1)),
+                  : null,
               boxShadow: lift
                   ? [BoxShadow(color: const Color(0x80000000), blurRadius: fx == 'full' ? 32 : 14, offset: Offset(0, fx == 'full' ? 16 : 7))]
                   : null,
@@ -2447,8 +2447,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             child: Container(
               padding: const EdgeInsets.fromLTRB(40, 22, 40, 0),
               decoration: const BoxDecoration(
-                color: Color(0xFF0B1A40), // solid, so the guide doesn't show through
-                border: Border(top: BorderSide(color: Color(0x806EA5FF))),
+                color: Color(0xFF0E1D31), // solid, so the guide doesn't show through
+                border: Border(top: BorderSide(color: Color(0x33C9D2DC))),
                 boxShadow: [BoxShadow(color: Color(0x99000014), blurRadius: 30, offset: Offset(0, -8))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2487,9 +2487,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         transform: i == idx ? (Matrix4.identity()..translate(0.0, -6.0)) : Matrix4.identity(),
                         decoration: BoxDecoration(
                           // plain colors (no gradient) so moving between buttons fades smoothly
-                          color: i == idx ? Colors.white : const Color(0xFF17306F),
+                          color: i == idx ? Colors.white : const Color(0xFF1A2E4A),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: i == idx ? Colors.white : TP.tileEdge),
+                          border: Border.all(color: i == idx ? Colors.white : const Color(0x2EC9D2DC)),
                           boxShadow: i == idx ? const [BoxShadow(color: Color(0x80000000), blurRadius: 20, offset: Offset(0, 10))] : null,
                         ),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -2784,7 +2784,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       child: Container(
         decoration: const BoxDecoration(
           gradient: TP.panelGrad,
-          border: Border(right: BorderSide(color: Color(0x736EA5FF))),
+          border: Border(right: BorderSide(color: Color(0x29C9D2DC))),
           boxShadow: [BoxShadow(color: Color(0xB3000000), blurRadius: 40, offset: Offset(12, 0))],
         ),
         padding: const EdgeInsets.only(top: 22, bottom: 14),
@@ -2821,7 +2821,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     if (m.icon != null)
                       Padding(
                         padding: const EdgeInsets.only(right: 12),
-                        child: Icon(m.icon, size: 24, color: focused ? TP.selText : TP.glow),
+                        child: Icon(m.icon, size: 24, color: focused ? TP.ink : TP.orange),
                       ),
                     if (m.kind == 'cat')
                       Container(
@@ -2870,7 +2870,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               padding: const EdgeInsets.only(top: 26, bottom: 14),
               decoration: const BoxDecoration(
                 gradient: TP.panelGrad,
-                border: Border(left: BorderSide(color: Color(0x736EA5FF))),
+                border: Border(left: BorderSide(color: Color(0x29C9D2DC))),
                 boxShadow: [BoxShadow(color: Color(0xB3000000), blurRadius: 50, offset: Offset(-14, 0))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -3109,7 +3109,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 decoration: BoxDecoration(
                   color: dlgIdx == i ? Colors.white : const Color(0x00000000),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: dlgIdx == i ? Colors.white : const Color(0x998CB9FF), width: 1.5),
+                  border: Border.all(color: dlgIdx == i ? Colors.white : const Color(0x66C9D2DC), width: 1.5),
                   boxShadow: dlgIdx == i ? const [BoxShadow(color: Color(0x66000020), blurRadius: 14, offset: Offset(0, 6))] : null,
                 ),
                 child: Text(label, style: ts(18, w: FontWeight.w800, c: dlgIdx == i ? TP.selText : TP.text)),
@@ -3128,14 +3128,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF14348A), Color(0xFF0E2563)],
+              colors: [Color(0xFF1D3758), Color(0xFF152B45)],
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0x996EA5FF)),
-            boxShadow: const [
-              BoxShadow(color: Color(0xB3000014), blurRadius: 60, offset: Offset(0, 24)),
-              BoxShadow(color: Color(0x403C78FF), blurRadius: 30),
-            ],
+            border: Border.all(color: const Color(0x40C9D2DC)),
+            boxShadow: const [BoxShadow(color: Color(0xB3000014), blurRadius: 60, offset: Offset(0, 24))],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Image.asset('assets/logo.png', width: 52),
@@ -3214,8 +3211,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             padding: const EdgeInsets.fromLTRB(12, 12, 24, 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              color: const Color(0xF20B1A40),
-              border: Border.all(color: const Color(0x996EA5FF), width: 1.5),
+              color: const Color(0xF2152B45),
+              border: Border.all(color: const Color(0x40C9D2DC), width: 1.5),
               boxShadow: const [BoxShadow(color: Color(0x99000014), blurRadius: 26, offset: Offset(0, 10))],
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
