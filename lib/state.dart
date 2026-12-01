@@ -468,7 +468,7 @@ class AppState extends ChangeNotifier {
       while (a.isBefore(b)) {
         var e = DateTime(a.year, a.month, a.day, a.hour).add(const Duration(hours: 1));
         if (e.isAfter(b)) e = b;
-        out.add(Program(a, e, 'No program information', '', placeholder: true));
+        out.add(Program(a, e, 'No guide info', '', placeholder: true));
         a = e;
       }
     }

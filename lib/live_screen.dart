@@ -1916,7 +1916,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         const SizedBox(height: 8),
         Builder(builder: (context) {
           final (t0, tag) = splitTag(p.title);
-          final title = p.placeholder && p.title == 'No program information' ? app.nameOf(ch) : t0;
+          final title = t0;
           return Row(children: [
             Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(40, w: FontWeight.w600))),
             if (tag != null) ...[const SizedBox(width: 8), TagPill(tag, scale: 1.6)],
@@ -2218,7 +2218,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           ],
           Expanded(
             child: Text(app.nameOf(ch),
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: gs(17, w: FontWeight.w500, h: 1.1)),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: gs(16, w: FontWeight.w500, h: 1.15)),
           ),
           if (ch.catchup) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.history_rounded, size: 17 * guideScale, color: TP.glow)),
           if (ch.id == playingId) Padding(padding: const EdgeInsets.only(left: 6), child: GlowDot(size: 12 * guideScale)),
@@ -2292,8 +2292,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   // boxes too narrow to read stay blank (you see the name at the top when you land on one)
                   if (w < 62 * guideScale) return const SizedBox.shrink();
                   final titleStyle = gs(16,
-                      w: FontWeight.w500,
-                      c: focus ? TP.selText : (p.placeholder ? const Color(0xFF9DB0C4) : TP.text),
+                      w: p.placeholder && !focus ? FontWeight.w400 : FontWeight.w500,
+                      c: focus ? TP.selText : (p.placeholder ? const Color(0xFF8E9DB2) : TP.text),
                       h: 1.15);
                   final titleRow = Row(children: [
                     if (app.hasReminder(list[r], p))
@@ -2303,7 +2303,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       ),
                     Flexible(
                       child: Text(
-                        '${cut ? '‹ ' : ''}${p.placeholder && p.title == 'No program information' ? app.nameOf(list[r]) : title}',
+                        '${cut ? '‹ ' : ''}$title',
                         maxLines: showTime ? 1 : 2,
                         softWrap: !showTime,
                         overflow: TextOverflow.ellipsis,
@@ -2321,13 +2321,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         titleRow,
                         if (showTime)
                           Padding(
-                            padding: const EdgeInsets.only(top: 2),
+                            padding: const EdgeInsets.only(top: 4),
                             child: Text(
                               '${fmt(p.start)} – ${fmt(p.end)}',
                               maxLines: 1,
                               softWrap: false,
                               overflow: TextOverflow.clip,
-                              style: gs(13, w: FontWeight.w400, c: focus ? TP.selSub : TP.timeText),
+                              style: gs(12.5, w: FontWeight.w400, c: focus ? const Color(0xFF5B6878) : const Color(0xFF9AAAC0)),
                             ),
                           ),
                       ],

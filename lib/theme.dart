@@ -31,7 +31,7 @@ class TP {
   static const tileEdge = Color(0x616EA5FF); // thin outline around guide tiles
   static const timeText = Color(0xFFC8D6EE); // start–end times in tiles
   static const orangeDeep = Color(0xFFFFA53A);
-  static const softGold = Color(0xFFF2C27A); // only for "Playing" and "New"
+  static const softGold = Color(0xFFE0A04A); // only for "Playing" and "New"
   static const greyText = Color(0xFFB9C6D6); // quiet details: channel line, times, descriptions // date when looking at another day
 
   /// The royal blue across the top: darker on the left (behind the preview), lighter on the right.
@@ -74,9 +74,8 @@ double guideScale = 1;
 TextStyle gs(double size, {FontWeight w = FontWeight.w400, Color c = TP.text, double? h}) =>
     ts(size * guideScale, w: w, c: c, h: h);
 
-/// All app text: one font, Roboto Condensed, in just three weights (regular, medium, semibold)
-/// so nothing looks heavy or cartoonish. Condensed letters run narrow, so sizes get a small
-/// boost to keep the same readable height on the TV.
+/// All app text: one font, regular-width Roboto, in just three weights (regular, medium, semibold)
+/// so nothing looks heavy, squeezed or cartoonish.
 TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = TP.text, double? h}) {
   final fw = w.value >= 700
       ? FontWeight.w600
@@ -84,12 +83,12 @@ TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = TP.text, do
           ? FontWeight.w500
           : FontWeight.w400;
   return TextStyle(
-    fontFamily: 'RobotoCondensed',
-    fontSize: size * 1.08,
+    fontFamily: 'Roboto',
+    fontSize: size,
     fontWeight: fw,
     color: c,
     height: h,
-    letterSpacing: 0.1,
+    letterSpacing: 0,
     decoration: TextDecoration.none,
   );
 }

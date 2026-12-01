@@ -20,13 +20,13 @@ dependencies:
 flutter:
   uses-material-design: true
   fonts:
-    - family: RobotoCondensed
+    - family: Roboto
       fonts:
-        - asset: assets/fonts/RobotoCondensed-400.ttf
+        - asset: assets/fonts/Roboto-400.ttf
           weight: 400
-        - asset: assets/fonts/RobotoCondensed-500.ttf
+        - asset: assets/fonts/Roboto-500.ttf
           weight: 500
-        - asset: assets/fonts/RobotoCondensed-600.ttf
+        - asset: assets/fonts/Roboto-600.ttf
           weight: 600
     - family: Inter
       fonts:
