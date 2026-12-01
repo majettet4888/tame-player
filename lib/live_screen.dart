@@ -19,7 +19,7 @@ import 'xtream.dart';
 
 enum Area { guide, menu, full, settings, dialog, input, side }
 
-const double kChW = 300;
+const double kChW = 340;
 
 
 int clampI(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
@@ -126,7 +126,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   int? playingId;
   bool osd = false, buffering = false, hasVideo = false, paused = false, _triedAlt = false;
   String? playError, toast;
-  DateTime _backAt = DateTime(2000), _lastBack = DateTime(2000);
+  DateTime _backAt = DateTime(2000), _lastBack = DateTime(2000), _backKeyAt = DateTime(2000);
   List<Channel>? _seen;
 
   // ---------------------------------------------------------------- lifecycle
@@ -1192,6 +1192,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         k == LogicalKeyboardKey.backspace ||
         k == LogicalKeyboardKey.gameButtonB) {
       a = 'back';
+      _backKeyAt = DateTime.now(); // the system "back" that Android sends afterwards is the same press
     } else if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.keyM || k == LogicalKeyboardKey.info) {
       a = 'menu';
     } else if (k == LogicalKeyboardKey.keyF) {
@@ -1280,9 +1281,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       });
       return;
     }
-    // nothing left to back out of: ask, with Stay highlighted
+    // nothing left to back out of: a second press within 2 seconds asks, with Stay highlighted
+    if (now.difference(_backAt) < const Duration(seconds: 2)) {
+      _backAt = DateTime(2000);
+      _showDialog('Exit Tamé Player?', 'Your channel will stop playing.', 'Stay', 'Exit', _quit);
+      return;
+    }
     _backAt = now;
-    _showDialog('Exit Tamé Player?', 'Your channel will stop playing.', 'Stay', 'Exit', _quit);
+    _toast('Press Back again to exit');
   }
 
   void _guideAct(String a) {
@@ -1815,7 +1821,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) _act('back');
+        // ignore the system back that follows a Back key we already handled
+        if (didPop || DateTime.now().difference(_backKeyAt).inMilliseconds < 1500) return;
+        _act('back');
       },
       child: Focus(
         focusNode: _focus,
@@ -2216,7 +2224,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             const SizedBox(width: 10),
           ] else
             const SizedBox(width: 10),
-          if (app.opt('logos', 'on') == 'on') ...[
+          // channels without a real logo get no letter box; the name uses the room instead
+          if (app.opt('logos', 'on') == 'on' && (ch.icon ?? '').trim().isNotEmpty) ...[
             ChannelBadge(ch: ch),
             const SizedBox(width: 10),
           ],
@@ -2241,7 +2250,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final sel = f && area != Area.guide;
     final fx = app.fx;
     final lift = focus && fx != 'off';
-    final radius = BorderRadius.circular(lift ? (fx == 'full' ? 9 : 8) : 7);
+    final radius = BorderRadius.circular(10);
     final cut = p.start.isBefore(win);
     return Positioned(
       left: x,
@@ -2261,10 +2270,16 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           duration: const Duration(milliseconds: 160),
           curve: Curves.easeOutCubic,
           child: Container(
-            margin: const EdgeInsets.fromLTRB(0, 3, 5, 3),
+            margin: const EdgeInsets.fromLTRB(0, 3, 6, 3),
             decoration: BoxDecoration(
-              color: focus ? null : (isNow ? TP.cellNow : TP.cell),
-              gradient: focus ? TP.silver : null,
+              // soft card shading: a touch lighter at the top
+              gradient: focus
+                  ? TP.silver
+                  : LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: isNow ? const [Color(0xFF1E3757), TP.cellNow] : const [Color(0xFF172C46), TP.cell],
+                    ),
               borderRadius: radius,
               border: sel
                   ? Border.all(color: const Color(0xB3E08A2C), width: 2)
@@ -2281,7 +2296,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: TP.sheen))),
                   ),
                 Builder(builder: (context) {
-                  final (title, tag) = splitTag(p.title);
+                  final (title, _) = splitTag(p.title);
                   // short boxes (about 30 minutes or less) show just the title, so they aren't crammed
                   final showTime = app.opt('celltimes', 'on') == 'on' && w > 31 * pxPerMin && !p.placeholder;
                   // boxes too narrow to read stay blank (you see the name at the top when you land on one)
@@ -2305,10 +2320,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         style: titleStyle,
                       ),
                     ),
-                    if (tag != null && w > 90) ...[const SizedBox(width: 7), TagPill(tag, scale: guideScale)],
+
                   ]);
                   return Padding(
-                    padding: EdgeInsets.fromLTRB(16, 0, 12, 0),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 14, 0),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2322,7 +2337,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                               maxLines: 1,
                               softWrap: false,
                               overflow: TextOverflow.clip,
-                              style: gs(13, w: FontWeight.w500, c: focus ? TP.selSub : TP.timeText),
+                              style: gs(13, w: FontWeight.w400, c: focus ? TP.selSub : TP.timeText),
                             ),
                           ),
                       ],
@@ -2687,24 +2702,25 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       bottom: 0,
       child: IgnorePointer(
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 26, 14, 10),
+          padding: const EdgeInsets.fromLTRB(14, 44, 14, 11),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.bottomCenter,
               end: Alignment.topCenter,
-              colors: [Color(0xE6050C16), Color(0x00050C16)],
+              colors: [Color(0xD9050C16), Color(0x80050C16), Color(0x00050C16)],
+              stops: [0, 0.5, 1],
             ),
           ),
           child: Row(children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(color: TP.orange, borderRadius: BorderRadius.circular(5)),
-              child: Text('${ch.num}', style: ts(13, w: FontWeight.w800, c: const Color(0xFF111111))),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), border: Border.all(color: const Color(0xCCFFFFFF))),
+              child: Text('${ch.num}', style: ts(13, w: FontWeight.w700, c: Colors.white)),
             ),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
-                p.placeholder ? app.nameOf(ch) : '${app.nameOf(ch)}  ·  ${p.title}',
+                p.placeholder ? app.nameOf(ch) : '${app.nameOf(ch)}  ·  ${splitTag(p.title).$1}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: ts(15, w: FontWeight.w700, c: Colors.white),

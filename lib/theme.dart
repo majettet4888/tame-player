@@ -72,8 +72,26 @@ double guideScale = 1;
 TextStyle gs(double size, {FontWeight w = FontWeight.w400, Color c = TP.text, double? h}) =>
     ts(size * guideScale, w: w, c: c, h: h);
 
-TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = TP.text, double? h}) =>
-    TextStyle(fontSize: size, fontWeight: w, color: c, height: h, decoration: TextDecoration.none);
+/// All app text: Inter, one step lighter than asked for (crisp rather than heavy),
+/// slightly tighter letter spacing on larger sizes for a polished look.
+TextStyle ts(double size, {FontWeight w = FontWeight.w400, Color c = TP.text, double? h}) {
+  final fw = w.value >= 800
+      ? FontWeight.w700
+      : w.value >= 700
+          ? FontWeight.w600
+          : w.value >= 600
+              ? FontWeight.w500
+              : FontWeight.w400;
+  return TextStyle(
+    fontFamily: 'Inter',
+    fontSize: size,
+    fontWeight: fw,
+    color: c,
+    height: h,
+    letterSpacing: size >= 20 ? -0.3 : (size >= 15 ? -0.1 : 0),
+    decoration: TextDecoration.none,
+  );
+}
 
 /// Blue taken from the logo's shield, brightened so it reads on the dark background.
 const tameBlue = LinearGradient(

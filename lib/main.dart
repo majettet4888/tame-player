@@ -33,6 +33,7 @@ class TameApp extends StatelessWidget {
         brightness: Brightness.dark,
         colorScheme: const ColorScheme.dark(primary: TP.orange, surface: TP.panel),
         scaffoldBackgroundColor: TP.bgBot,
+        fontFamily: 'Inter',
       ),
       home: IntroGate(
         app: app,
