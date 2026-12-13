@@ -21,11 +21,11 @@ class TameLook {
 
   static const sapphireGold = TameLook(
     'Sapphire & gold',
-    Color(0xFF071A52),
+    Color(0xFF040B24),
     LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color(0xFF0B2470), Color(0xFF061547), Color(0xFF040E33)],
+      colors: [Color(0xFF07143A), Color(0xFF040B24), Color(0xFF020615)],
       stops: [0, 0.6, 1],
     ),
     Color(0xFFE8B84A),
@@ -33,11 +33,11 @@ class TameLook {
 
   static const sapphireViolet = TameLook(
     'Sapphire to violet',
-    Color(0xFF120E4A),
+    Color(0xFF0A0826),
     LinearGradient(
       begin: Alignment(-0.6, -1),
       end: Alignment(0.6, 1),
-      colors: [Color(0xFF0A2A7A), Color(0xFF1B1660), Color(0xFF3A1260)],
+      colors: [Color(0xFF071740), Color(0xFF0E0B33), Color(0xFF1C0A30)],
       stops: [0, 0.5, 1],
     ),
     Color(0xFFFF9F6B),
@@ -45,15 +45,15 @@ class TameLook {
 
   static const twilight = TameLook(
     'Twilight',
-    Color(0xFF14183F),
+    Color(0xFF0A0C24),
     LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        Color(0xFF0B1A4F),
-        Color(0xFF1E1F55),
-        Color(0xFF4A2A55),
-        Color(0xFF6A3550),
+        Color(0xFF070F30),
+        Color(0xFF0E0F2C),
+        Color(0xFF231430),
+        Color(0xFF34182E),
       ],
       stops: [0, 0.45, 0.8, 1],
     ),
@@ -137,7 +137,7 @@ class ContentBackdrop extends StatelessWidget {
               ? const SizedBox.expand(key: ValueKey('none'))
               : Opacity(
                   key: ValueKey((url, fallbackUrl)),
-                  opacity: 0.75,
+                  opacity: 0.55,
                   child: ImageFiltered(
                     imageFilter: ImageFilter.blur(
                       sigmaX: 60,
@@ -159,9 +159,9 @@ class ContentBackdrop extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: [
                 look.base.withValues(alpha: 0),
-                look.base.withValues(alpha: 0.92),
+                look.base.withValues(alpha: 0.96),
               ],
-              stops: const [0, 0.64],
+              stops: const [0, 0.6],
             ),
           ),
         ),
@@ -240,12 +240,22 @@ class GlassTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: focused
                     ? Colors.white
-                    : Color(onNow ? 0x1FFFFFFF : 0x14FFFFFF),
+                    : Color(onNow ? 0x29FFFFFF : 0x1CFFFFFF), // clearly lighter than the dark background
                 borderRadius: radius,
                 border: outlined ? Border.all(color: TameText.tertiary) : null,
               ),
               padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 16),
               alignment: compact ? Alignment.center : Alignment.centerLeft,
+              foregroundDecoration: focused
+                  ? BoxDecoration(
+                      borderRadius: radius,
+                      // orange edge on the left of the selected show
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFFE08A2C), Color(0xFFE08A2C), Color(0x00E08A2C), Color(0x00E08A2C)],
+                        stops: [0, 0.012, 0.012, 1],
+                      ),
+                    )
+                  : null,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,

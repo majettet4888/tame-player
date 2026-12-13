@@ -22,10 +22,10 @@ enum Area { guide, menu, full, settings, dialog, input, side }
 
 const double kChW = 310;
 const double _guideInset = 40;
-const double _guideHeroHeight = 252;
+const double _guideHeroHeight = 278;
 const double _timelineHeight = 38;
 const double _guideFooterHeight = 40;
-const double _previewWidth = 376;
+const double _previewWidth = 440; // about 20% bigger
 const double _previewHeight = _previewWidth * 9 / 16;
 const double _infoLeft = _guideInset + 18;
 const double _clockWidth = 172;
@@ -1910,7 +1910,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final program = ch == null ? null : app.progAt(ch, cur == null ? DateTime.now() : cursor);
     return Positioned.fill(
       child: IgnorePointer(
-        child: ContentBackdrop(look: _guideLook, artworkUrl: program?.artworkUrl, fallbackUrl: ch?.icon),
+        // only real show artwork tints the screen (channel logos are mostly white and wash it out)
+        child: ContentBackdrop(look: _guideLook, artworkUrl: program?.artworkUrl),
       ),
     );
   }
@@ -2005,7 +2006,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             padding: const EdgeInsets.only(top: 9),
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: 'Up next  ', style: _guideText(18, weight: FontWeight.w500, color: TameText.secondary)),
+                TextSpan(text: 'NEXT  ', style: _guideText(18, weight: FontWeight.w700, color: TP.red)),
                 TextSpan(text: '${fmt(nx.start)} ${splitTag(nx.title).$1}', style: _guideText(18, color: const Color(0xFFEEF3FA))),
               ]),
               maxLines: 1,
@@ -2030,7 +2031,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _liveBadge() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
-          color: const Color(0x24FFFFFF),
+          color: TP.red,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text('LIVE', style: _guideText(14, weight: FontWeight.w600, color: Colors.white)),
@@ -2088,14 +2089,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       height: sh - _guideHeroHeight - _guideFooterHeight,
       child: BackdropGroup(
         child: Stack(clipBehavior: Clip.none, children: [
-          if (showNow)
-            Positioned(
-              left: nowX,
-              top: _timelineHeight - 1,
-              width: 2,
-              height: rowH * nRows,
-              child: IgnorePointer(child: NowLine(accent: _guideLook.accent)),
-            ),
           // header
           Positioned(
             left: 0,
@@ -2186,6 +2179,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               ),
             ),
           ),
+          // the now-line sits in front of the tiles, except across the white selected show
+          if (showNow) ..._nowLineSegments(nowX, nRows),
           if (list.isEmpty && !app.loading && app.error == null)
             Positioned(
               left: kChW,
@@ -2202,6 +2197,32 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         ]),
       ),
     );
+  }
+
+  List<Widget> _nowLineSegments(double nowX, int nRows) {
+    final total = rowH * nRows;
+    double gapTop = -1, gapBottom = -1;
+    if (area == Area.guide && row < list.length && row >= top && row < top + nRows) {
+      final fp = app.progAt(list[row], cursor);
+      final x0 = kChW + fp.start.difference(win).inSeconds / 60 * pxPerMin;
+      final x1 = kChW + fp.end.difference(win).inSeconds / 60 * pxPerMin;
+      if (nowX >= x0 - 4 && nowX <= x1 + 4) {
+        gapTop = (row - top) * rowH - 4;
+        gapBottom = (row - top + 1) * rowH + 4;
+      }
+    }
+    Widget seg(double y0, double y1, {bool dot = false}) => Positioned(
+          left: nowX,
+          top: _timelineHeight - 1 + y0,
+          width: 2,
+          height: (y1 - y0).clamp(0, total).toDouble(),
+          child: IgnorePointer(child: dot ? NowLine(accent: _guideLook.accent) : ColoredBox(color: _guideLook.accent)),
+        );
+    if (gapTop < 0) return [seg(0, total, dot: true)];
+    return [
+      if (gapTop > 0) seg(0, gapTop, dot: true),
+      if (gapBottom < total) seg(gapBottom, total),
+    ];
   }
 
   Widget _row(int i, DateTime now, DateTime we) {
@@ -2592,7 +2613,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       left: full ? 0 : sw - _previewRight - _previewWidth,
-      top: full ? 0 : 22,
+      top: full ? 0 : 18,
       width: full ? sw : _previewWidth,
       height: full ? sh : _previewHeight,
       child: GestureDetector(
