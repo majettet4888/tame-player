@@ -9,7 +9,9 @@ class TP {
   static const chCell = Color(0xFF0E1D31);
   static const chCellCur = Color(0xFF0E1D31);
   static const cell = Color(0xFF14273F);
-  static const cellNow = Color(0xFF1A314F);
+  static const guideBackground = Color(0xFF142845);
+  static const guideTile = Color(0xFF203A5D);
+  static const guideTileNow = Color(0xFF294A74);
   static const line = Color(0xFF081221);
   static const hintBar = Color(0xFF0B1728);
   static const kbd = Color(0xFF2C4A70);
@@ -34,8 +36,11 @@ class TP {
   static const softGold = Color(0xFFE0A04A); // only for "Playing" and "New"
   static const greyText = Color(0xFFB9C6D6); // quiet details: channel line, times, descriptions // date when looking at another day
 
-  /// The royal blue across the top: darker on the left (behind the preview), lighter on the right.
-  static const topBand = LinearGradient(colors: [Color(0xFF1846C6), Color(0xFF1846C6)]); // one solid royal blue
+  /// A darker shade of the original royal blue, concentrated around the preview.
+  static const topBand = LinearGradient(
+    colors: [Color(0xFF123597), Color(0xFF172D60), guideBackground],
+    stops: [0.0, 0.38, 1.0],
+  );
 
   /// Side panels, settings, details: the darker end of the top blue.
   static const panelGrad = LinearGradient(
