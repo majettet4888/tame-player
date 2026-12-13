@@ -6,12 +6,7 @@ class TP {
   static const bgMid = Color(0xFF152B45);
   static const bgBot = Color(0xFF0E1D31);
   static const panel = Color(0xFF1D3758);
-  static const chCell = Color(0xFF0E1D31);
-  static const chCellCur = Color(0xFF0E1D31);
   static const cell = Color(0xFF14273F);
-  static const guideBackground = Color(0xFF142845);
-  static const guideTile = Color(0xFF203A5D);
-  static const guideTileNow = Color(0xFF294A74);
   static const line = Color(0xFF081221);
   static const hintBar = Color(0xFF0B1728);
   static const kbd = Color(0xFF2C4A70);
@@ -30,17 +25,11 @@ class TP {
   static const softBlue = Color(0xFFBFD8FF); // date, NEXT, "Playing"
   static const selText = Color(0xFF050B14); // text on the white selection
   static const selSub = Color(0xFF1B2B3D); // second line on the white selection
-  static const tileEdge = Color(0xFF2A4160); // guide grid dividers
+  static const tileEdge = Color(0xFF303B49); // channel row dividers
   static const timeText = Color(0xFFC8D6EE); // start–end times in tiles
   static const orangeDeep = Color(0xFFFFA53A);
   static const softGold = Color(0xFFE0A04A); // only for "Playing" and "New"
   static const greyText = Color(0xFFB9C6D6); // quiet details: channel line, times, descriptions // date when looking at another day
-
-  /// A darker shade of the original royal blue, concentrated around the preview.
-  static const topBand = LinearGradient(
-    colors: [Color(0xFF123597), Color(0xFF172D60), guideBackground],
-    stops: [0.0, 0.38, 1.0],
-  );
 
   /// Side panels, settings, details: the darker end of the top blue.
   static const panelGrad = LinearGradient(

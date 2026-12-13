@@ -105,12 +105,13 @@ class StripesPainter extends CustomPainter {
 /// A small key cap used in the hint bar.
 class Kbd extends StatelessWidget {
   final String k, label;
-  const Kbd(this.k, this.label, {super.key});
+  final Color labelColor;
+  const Kbd(this.k, this.label, {super.key, this.labelColor = const Color(0xFFDCE6F4)});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         KeyCap(k),
         const SizedBox(width: 7),
-        Text(label, style: ts(16, c: const Color(0xFFDCE6F4))),
+        Text(label, style: ts(16, c: labelColor)),
       ]);
 }
 

@@ -52,7 +52,8 @@ class Program {
   final DateTime start, end;
   final String title, desc;
   final bool placeholder;
-  const Program(this.start, this.end, this.title, this.desc, {this.placeholder = false});
+  final String? artworkUrl;
+  const Program(this.start, this.end, this.title, this.desc, {this.placeholder = false, this.artworkUrl});
 
   bool isLiveAt(DateTime t) => !start.isAfter(t) && end.isAfter(t);
 }
@@ -181,17 +182,22 @@ class XtreamClient {
     final l = j is Map ? j['epg_listings'] : null;
     if (l is! List) return [];
     final out = <Program>[];
+    final server = Uri.parse(acc.server);
     for (final e in l) {
       if (e is! Map) continue;
       final s = int.tryParse('${e['start_timestamp']}');
       final t = int.tryParse('${e['stop_timestamp']}');
       if (s == null || t == null || t <= s) continue;
       final title = b64(e['title']?.toString());
+      final artwork = _artworkUrl(e['poster'], server) ??
+          _artworkUrl(e['icon'], server) ??
+          _artworkUrl(e['image'], server);
       out.add(Program(
         DateTime.fromMillisecondsSinceEpoch(s * 1000),
         DateTime.fromMillisecondsSinceEpoch(t * 1000),
         title.isEmpty ? '—' : title,
         b64(e['description']?.toString()),
+        artworkUrl: artwork,
       ));
     }
     out.sort((a, b) => a.start.compareTo(b.start));
@@ -258,6 +264,15 @@ class XtreamClient {
 }
 
 
+String? _artworkUrl(Object? value, Uri base) {
+  if (value is! String || value.trim().isEmpty) return null;
+  final reference = Uri.tryParse(value.trim());
+  if (reference == null) return null;
+  final uri = base.resolveUri(reference);
+  if ((uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) return null;
+  return uri.toString();
+}
+
 String _unescape(String v) => v
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
@@ -279,17 +294,19 @@ DateTime? _xmltvTime(String v) {
 }
 
 /// Downloads the provider's whole guide (XMLTV) and keeps shows between [fromMs] and [toMs].
-/// Runs in a background isolate. Returns epg channel id -> [[startMs, endMs, title, desc], ...].
+/// Runs in a background isolate. Returns epg channel id -> [[startMs, endMs, title, desc, optional artwork], ...].
 Future<Map<String, List<List<Object>>>> downloadFullGuide(String url, int fromMs, int toMs) async {
   final out = <String, List<List<Object>>>{};
   final client = http.Client();
   try {
-    final res = await client.send(http.Request('GET', Uri.parse(url))..headers['User-Agent'] = 'TamePlayer/0.1');
+    final feed = Uri.parse(url);
+    final res = await client.send(http.Request('GET', feed)..headers['User-Agent'] = 'TamePlayer/0.1');
     if (res.statusCode != 200) return out;
     final progRe = RegExp(r'<programme\b([^>]*)>([\s\S]*?)</programme>');
     final attrRe = RegExp(r'(\w+)="([^"]*)"');
     final titleRe = RegExp(r'<title[^>]*>([\s\S]*?)</title>');
     final descRe = RegExp(r'<desc[^>]*>([\s\S]*?)</desc>');
+    final iconRe = RegExp(r'<icon\b([^>]*)>');
     var buf = StringBuffer();
     await for (final chunk in res.stream.transform(utf8.decoder)) {
       buf.write(chunk);
@@ -309,7 +326,17 @@ Future<Map<String, List<List<Object>>>> downloadFullGuide(String url, int fromMs
         final title = _unescape(titleRe.firstMatch(m[2]!)?[1] ?? '');
         var desc = _unescape(descRe.firstMatch(m[2]!)?[1] ?? '');
         if (desc.length > 400) desc = '${desc.substring(0, 400)}…';
-        (out[ch] ??= []).add([s, e, title.isEmpty ? '—' : title, desc]);
+        final icon = iconRe.firstMatch(m[2]!)?[1];
+        String? artwork;
+        if (icon != null) {
+          for (final attribute in attrRe.allMatches(icon)) {
+            if (attribute[1] == 'src') {
+              artwork = _artworkUrl(_unescape(attribute[2]!), feed);
+              break;
+            }
+          }
+        }
+        (out[ch] ??= []).add([s, e, title.isEmpty ? '—' : title, desc, if (artwork != null) artwork]);
       }
     }
   } finally {

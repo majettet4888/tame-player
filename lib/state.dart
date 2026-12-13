@@ -435,6 +435,7 @@ class AppState extends ChangeNotifier {
               DateTime.fromMillisecondsSinceEpoch(r[1] as int).add(sh),
               r[2] as String,
               r[3] as String,
+              artworkUrl: r.length > 4 ? r[4] as String : null,
             ),
         ]..sort((a, b) => a.start.compareTo(b.start));
         for (final id in ids) {
@@ -480,7 +481,7 @@ class AppState extends ChangeNotifier {
         final g = p.start.difference(t);
         if (g.inMinutes < 15 && out.isNotEmpty && !out.last.placeholder) {
           final last = out.removeLast();
-          out.add(Program(last.start, p.start, last.title, last.desc)); // stretch over the short gap
+          out.add(Program(last.start, p.start, last.title, last.desc, artworkUrl: last.artworkUrl)); // stretch over the short gap
         } else {
           gap(t, p.start);
         }
@@ -537,7 +538,7 @@ class AppState extends ChangeNotifier {
       final sh = shiftHours;
       if (sh != 0) {
         final d = Duration(hours: sh);
-        l = [for (final p in l) Program(p.start.add(d), p.end.add(d), p.title, p.desc)];
+        l = [for (final p in l) Program(p.start.add(d), p.end.add(d), p.title, p.desc, artworkUrl: p.artworkUrl)];
       }
       if (identical(c, client)) _epg[id] = _fillGaps(l);
     } catch (_) {
