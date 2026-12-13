@@ -19,7 +19,14 @@ import 'xtream.dart';
 
 enum Area { guide, menu, full, settings, dialog, input, side }
 
-const double kChW = 340;
+const double kChW = 310;
+const double _guideInset = 24;
+const double _guideHeroHeight = 242;
+const double _timelineHeight = 38;
+const double _guideFooterHeight = 40;
+const double _previewWidth = 352;
+const double _previewHeight = _previewWidth * 9 / 16;
+const double _infoLeft = _guideInset + _previewWidth + 32;
 
 
 int clampI(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
@@ -93,10 +100,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   double get rowH => roomy
       ? (const {'xl': 76.0, 'large': 70.0, 'medium': 66.0}[app.opt('guidesize', _defSize)] ?? 62.0)
       : (const {'xl': 64.0, 'large': 59.0}[app.opt('guidesize', _defSize)] ?? 58.0);
-  double get pxPerMin => roomy ? (sw - kChW) / 125 : 980 / 150;
+  double get _guideWidth => sw - 2 * _guideInset;
+  double get pxPerMin => roomy ? (_guideWidth - kChW) / 125 : 980 / 150;
   static final String _defSize = Platform.isAndroid ? 'large' : 'small';
-  int get rows => clampI(((sh - 300 - 36 - 30) / rowH).floor(), 3, 30);
-  int get winMin => ((sw - kChW) / pxPerMin).floor();
+  int get rows => clampI(((sh - _guideHeroHeight - _timelineHeight - _guideFooterHeight) / rowH).floor(), 3, 30);
+  int get winMin => ((_guideWidth - kChW) / pxPerMin).floor();
   String _catId = '__all';
   Area _panelFrom = Area.guide;
   Channel? _optCh;
@@ -1861,7 +1869,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       child: Container(
         decoration: TP.background,
         child: Stack(clipBehavior: Clip.hardEdge, children: [
-          const Positioned(left: 0, top: 0, right: 0, height: 300, child: DecoratedBox(decoration: BoxDecoration(gradient: TP.topBand))),
+          const Positioned(left: 0, top: 0, right: 0, height: _guideHeroHeight, child: DecoratedBox(decoration: BoxDecoration(gradient: TP.topBand))),
           _info(),
           _brand(),
           _guide(),
@@ -1895,16 +1903,16 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         ? '${minsLeft(p, now)}m left'
         : (p.start.isAfter(now) ? 'Starts in ${dur(p.start.difference(now))}' : 'Ended');
     return Positioned(
-      left: 504,
-      top: 24,
-      width: sw - 504 - 230,
-      height: 258,
+      left: _infoLeft,
+      top: 23,
+      right: _guideInset + 196,
+      height: _guideHeroHeight - 44,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           // channel line: plain grey text, no box
           Flexible(
               child: Text('${ch.num}  ·  ${app.nameOf(ch)}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(19, w: FontWeight.w500, c: TP.greyText))),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, w: FontWeight.w500, c: TP.greyText))),
           if (ch.catchup) ...[
             const SizedBox(width: 12),
             const Icon(Icons.history_rounded, size: 22, color: TP.softBlue),
@@ -1917,13 +1925,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             Text(' Playing', style: ts(16, w: FontWeight.w500, c: TP.softGold)),
           ],
         ]),
-        const SizedBox(height: 8),
+        const SizedBox(height: 5),
         Builder(builder: (context) {
           final (t0, tag) = splitTag(p.title);
           final title = t0;
           return Row(children: [
-            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(40, w: FontWeight.w600, c: Colors.white))),
-            if (tag != null) ...[const SizedBox(width: 8), TagPill(tag, scale: 1.6)],
+            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(42, w: FontWeight.w600, c: Colors.white, h: 1.08))),
+            if (tag != null) ...[const SizedBox(width: 8), TagPill(tag, scale: 1.25)],
           ]);
         }),
         const SizedBox(height: 6),
@@ -1942,10 +1950,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             ),
           ),
         ]),
-        if (live) Padding(padding: const EdgeInsets.only(top: 12), child: progressBar(520, progress(p, now))),
+        if (live) Padding(padding: const EdgeInsets.only(top: 9), child: progressBar(360, progress(p, now))),
         if (!identical(nx, p))
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: 9),
             child: Text.rich(
               TextSpan(children: [
                 TextSpan(text: 'Next  ', style: ts(18, w: FontWeight.w500, c: TP.greyText)),
@@ -1955,8 +1963,17 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               overflow: TextOverflow.ellipsis,
             ),
           ),
-        const SizedBox(height: 10),
-        Text(p.desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(18, c: TP.greyText, h: 1.4)),
+        if (p.desc.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Flexible(
+            child: Text(
+              p.desc,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: ts(16, c: TP.greyText, h: 1.25),
+            ),
+          ),
+        ],
       ]),
     );
   }
@@ -1975,21 +1992,23 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     final n = DateTime.now();
     return Positioned(
-      right: 22,
-      top: 18,
-      width: 210,
-      child: Column(children: [
-        Image.asset('assets/logo.png', width: 80),
-        const SizedBox(height: 6),
-        Text(fmt(n), style: ts(30, w: FontWeight.w500)),
-        Builder(builder: (context) {
-          // the date follows the part of the guide you're looking at
-          final v = cursor.isAfter(n) ? cursor : n;
-          final other = v.year != n.year || v.month != n.month || v.day != n.day;
-          final label = '${days[v.weekday - 1]}, ${months[v.month - 1]} ${v.day}';
-          // everyday date in soft blue; bold deeper orange when you're looking at another day
-          return Text(label, style: ts(19, w: other ? FontWeight.w600 : FontWeight.w400, c: other ? TP.orangeDeep : TP.greyText));
-        }),
+      right: _guideInset,
+      top: 24,
+      width: 172,
+      child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Image.asset('assets/logo.png', width: 42),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text(fmt(n), maxLines: 1, style: ts(24, w: FontWeight.w500, c: Colors.white)),
+            Builder(builder: (context) {
+              final v = cursor.isAfter(n) ? cursor : n;
+              final other = v.year != n.year || v.month != n.month || v.day != n.day;
+              final label = '${days[v.weekday - 1]}, ${months[v.month - 1]} ${v.day}';
+              return Text(label, maxLines: 1, style: ts(14, c: other ? TP.orangeDeep : TP.greyText));
+            }),
+          ]),
+        ),
       ]),
     );
   }
@@ -2004,7 +2023,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final nRows = rows;
     Widget? focusedRow;
     for (var i = top; i < list.length && i < top + nRows; i++) {
-      final w = Positioned(left: 0, top: (i - top) * rowH, width: sw, height: rowH, child: _row(i, now, we));
+      final w = Positioned(left: 0, top: (i - top) * rowH, width: _guideWidth, height: rowH, child: _row(i, now, we));
       if (i == row) {
         focusedRow = w;
       } else {
@@ -2045,22 +2064,23 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final nowX = kChW + now.difference(win).inSeconds / 60 * pxPerMin - 1;
 
     return Positioned(
-      left: 0,
-      top: 300,
-      width: sw,
-      height: sh - 330,
+      left: _guideInset,
+      top: _guideHeroHeight,
+      width: _guideWidth,
+      height: sh - _guideHeroHeight - _guideFooterHeight,
       child: Container(
+        clipBehavior: Clip.hardEdge,
         decoration: const BoxDecoration(
           color: TP.guideBackground,
-          border: Border(top: BorderSide(color: Color(0x1FC9D2DC))),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
         ),
         child: Stack(clipBehavior: Clip.none, children: [
           // header
           Positioned(
             left: 0,
             top: 0,
-            width: sw,
-            height: 36,
+            width: _guideWidth,
+            height: _timelineHeight,
             child: Container(
               decoration: const BoxDecoration(color: Color(0xFF0B1728), border: Border(bottom: BorderSide(color: Color(0x1FC9D2DC)))),
               child: Stack(children: [
@@ -2068,7 +2088,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   left: 0,
                   top: 0,
                   width: kChW,
-                  height: 36,
+                  height: _timelineHeight,
                   child: GestureDetector(
                     onTap: () {
                       if (area == Area.guide) _openMenu();
@@ -2080,8 +2100,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         Icon(Icons.menu_rounded, size: 22 * guideScale, color: TP.orange),
                         const SizedBox(width: 10),
                         Flexible(
-                          child: Text(catName.toUpperCase(),
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style:gs(15, w: FontWeight.w500, c: TP.orange)),
+                          child: Text(catName,
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: gs(15, w: FontWeight.w500, c: TP.text)),
                         ),
                       ]),
                     ),
@@ -2092,7 +2112,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     left: kChW + i * 30 * pxPerMin,
                     top: 0,
                     width: 30 * pxPerMin,
-                    height: 36,
+                    height: _timelineHeight,
                     child: Container(
                       padding: const EdgeInsets.only(left: 10),
                       alignment: Alignment.centerLeft,
@@ -2118,8 +2138,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           // rows
           Positioned(
             left: 0,
-            top: 36,
-            width: sw,
+            top: _timelineHeight,
+            width: _guideWidth,
             height: rowH * nRows,
             child: Listener(
               onPointerSignal: (e) {
@@ -2152,7 +2172,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (showNow)
             Positioned(
               left: nowX - 4,
-              top: 32,
+              top: _timelineHeight - 4,
               width: 10,
               height: 10,
               child: IgnorePointer(
@@ -2196,7 +2216,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     if (fcell != null) cells.add(fcell);
     return Stack(clipBehavior: Clip.none, children: [
       Positioned(left: 0, top: 0, width: kChW, height: rowH, child: _chCell(ch, i, isCur)),
-      Positioned(left: kChW, top: 0, width: sw - kChW, height: rowH, child: Stack(clipBehavior: Clip.none, children: cells)),
+      Positioned(left: kChW, top: 0, width: _guideWidth - kChW, height: rowH, child: Stack(clipBehavior: Clip.none, children: cells)),
 
     ]);
   }
@@ -2571,15 +2591,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         left: 0,
         right: 0,
         bottom: 0,
-        height: 30,
+        height: _guideFooterHeight,
         child: Container(
           color: TP.hintBar,
-          padding: const EdgeInsets.symmetric(horizontal: 22),
+          padding: const EdgeInsets.symmetric(horizontal: _guideInset),
           child: const FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Kbd('◀', 'Menu & groups'),
+              Kbd('◀', 'Groups'),
               SizedBox(width: 30),
               Kbd('▲▼', 'Channels'),
               SizedBox(width: 30),
@@ -2587,7 +2607,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               SizedBox(width: 30),
               Kbd('OK', 'Watch / Full screen'),
               SizedBox(width: 30),
-              Kbd('Hold OK', 'Favorite, reminder & more'),
+              Kbd('Hold OK', 'Options'),
               SizedBox(width: 30),
               Kbd('BACK', 'Exit'),
             ]),
@@ -2599,10 +2619,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       left: 0,
       right: 0,
       bottom: 0,
-      height: 30,
+      height: _guideFooterHeight,
       child: Container(
         color: TP.hintBar,
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: _guideInset),
         child: const FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
@@ -2638,10 +2658,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
-      left: full ? 0 : 28,
-      top: full ? 0 : 26,
-      width: full ? sw : 448,
-      height: full ? sh : 252,
+      left: full ? 0 : _guideInset,
+      top: full ? 0 : 22,
+      width: full ? sw : _previewWidth,
+      height: full ? sh : _previewHeight,
       child: GestureDetector(
         onTap: () {
           if (area == Area.guide) {
@@ -2655,12 +2675,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         child: Container(
           decoration: BoxDecoration(
             color: Colors.black,
-            borderRadius: BorderRadius.circular(full ? 0 : 14),
+            borderRadius: BorderRadius.circular(full ? 0 : 10),
             border: full ? null : Border.all(color: const Color(0x2EC9D2DC), width: 2),
-            boxShadow: full ? null : const [BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 10))],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(full ? 0 : 12),
+            borderRadius: BorderRadius.circular(full ? 0 : 8),
             child: Stack(fit: StackFit.expand, children: [
               Transform.scale(
                 // "Zoom" hides black bars that are built into widescreen movies
