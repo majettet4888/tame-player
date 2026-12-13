@@ -2198,7 +2198,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           color: TP.chCell,
           border: Border(
             left: BorderSide(color: isCur ? TP.orange : Colors.transparent, width: 4),
-            right: const BorderSide(color: TP.line, width: 2),
+            right: const BorderSide(color: TP.tileEdge),
+            bottom: const BorderSide(color: TP.tileEdge),
           ),
         ),
         padding: const EdgeInsets.only(left: 4, right: 12),
@@ -2221,7 +2222,16 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: gs(16, w: FontWeight.w500, h: 1.15)),
           ),
           if (ch.catchup) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.history_rounded, size: 17 * guideScale, color: TP.glow)),
-          if (ch.id == playingId) Padding(padding: const EdgeInsets.only(left: 6), child: GlowDot(size: 12 * guideScale)),
+          if (ch.id == playingId)
+            Padding(
+              padding: const EdgeInsets.only(left: 6),
+              child: Icon(
+                Icons.play_arrow_rounded,
+                size: 16 * guideScale,
+                color: TP.text,
+                semanticLabel: 'Current playback channel',
+              ),
+            ),
           if (app.favs.contains(ch.id)) Padding(padding: const EdgeInsets.only(left: 6), child: FavHeart(on: true, size: 20 * guideScale)),
         ]),
       ),
@@ -2235,9 +2245,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final w = b.difference(a).inSeconds / 60 * pxPerMin;
     final focus = f && area == Area.guide;
     final sel = f && area != Area.guide;
-    final fx = app.fx;
-    final lift = focus && fx != 'off';
-    final radius = BorderRadius.circular(10);
     final cut = p.start.isBefore(win);
     return Positioned(
       left: x,
@@ -2252,92 +2259,75 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         onLongPress: () {
           if (r < list.length) _openPanel('channel', ch: list[r]);
         },
-        child: AnimatedScale(
-          scale: lift ? (fx == 'full' ? 1.06 : 1.03) : 1,
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(0, 3, 6, 3),
-            decoration: BoxDecoration(
-              // soft card shading: a touch lighter at the top
-              gradient: focus
-                  ? TP.silver
-                  : LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: isNow ? const [Color(0xFF1E3757), TP.cellNow] : const [Color(0xFF172C46), TP.cell],
-                    ),
-              borderRadius: radius,
-              border: sel
-                  ? Border.all(color: const Color(0xB3E08A2C), width: 2)
-                  : null,
-              boxShadow: lift
-                  ? [BoxShadow(color: const Color(0x80000000), blurRadius: fx == 'full' ? 32 : 14, offset: Offset(0, fx == 'full' ? 16 : 7))]
-                  : const [BoxShadow(color: Color(0x40000000), blurRadius: 3, offset: Offset(0, 1.5))],
-            ),
-            child: ClipRRect(
-              borderRadius: radius,
-              child: Stack(children: [
-                if (lift)
-                  const Positioned.fill(
-                    child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: TP.sheen))),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: focus ? Colors.white : (isNow ? TP.cellNow : TP.cell),
+            border: sel
+                ? Border.all(color: TP.orange)
+                : const Border(
+                    right: BorderSide(color: TP.tileEdge),
+                    bottom: BorderSide(color: TP.tileEdge),
                   ),
-                // thin lighter line along the top edge: a slightly raised, crisp tile
-                if (!focus)
-                  const Positioned(left: 0, right: 0, top: 0, height: 1, child: IgnorePointer(child: ColoredBox(color: Color(0x24FFFFFF)))),
-                Builder(builder: (context) {
-                  final (title, _) = splitTag(p.title);
-                  // short boxes (about 30 minutes or less) show just the title, so they aren't crammed
-                  final showTime = app.opt('celltimes', 'on') == 'on' && w > 31 * pxPerMin && !p.placeholder;
-                  // boxes too narrow to read stay blank (you see the name at the top when you land on one)
-                  if (w < 62 * guideScale) return const SizedBox.shrink();
-                  final titleStyle = gs(16,
-                      w: p.placeholder && !focus ? FontWeight.w400 : FontWeight.w500,
-                      c: focus ? TP.selText : (p.placeholder ? const Color(0xFF8E9DB2) : TP.text),
-                      h: 1.15);
-                  final titleRow = Row(children: [
-                    if (app.hasReminder(list[r], p))
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: Icon(Icons.alarm_rounded, size: 18 * guideScale, color: focus ? TP.selText : TP.glow),
-                      ),
-                    Flexible(
-                      child: Text(
-                        '${cut ? '‹ ' : ''}$title',
-                        maxLines: showTime ? 1 : 2,
-                        softWrap: !showTime,
-                        overflow: TextOverflow.ellipsis,
-                        style: titleStyle,
-                      ),
-                    ),
-
-                  ]);
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 14, 0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        titleRow,
-                        if (showTime)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(
-                              '${fmt(p.start)} – ${fmt(p.end)}',
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.clip,
-                              style: gs(12.5, w: FontWeight.w400, c: focus ? const Color(0xFF5B6878) : const Color(0xFF9AAAC0)),
-                            ),
-                          ),
-                      ],
-                    ),
-                  );
-                }),
-                if (focus) Positioned(left: 0, top: 0, bottom: 0, width: 5, child: Container(color: TP.orange)),
-              ]),
-            ),
           ),
+          child: Stack(children: [
+            Builder(builder: (context) {
+              final (title, _) = splitTag(p.title);
+              // short boxes (about 30 minutes or less) show just the title, so they aren't crammed
+              final showTime = app.opt('celltimes', 'on') == 'on' && w > 31 * pxPerMin && !p.placeholder;
+              // boxes too narrow to read stay blank (you see the name at the top when you land on one)
+              if (w < 62 * guideScale) return const SizedBox.shrink();
+              final titleStyle = gs(16,
+                  w: p.placeholder && !focus ? FontWeight.w400 : FontWeight.w500,
+                  c: focus ? TP.selText : (p.placeholder ? const Color(0xFF8E9DB2) : TP.text),
+                  h: 1.15);
+              final titleRow = Row(children: [
+                if (app.hasReminder(list[r], p))
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Icon(Icons.alarm_rounded, size: 18 * guideScale, color: focus ? TP.selText : TP.glow),
+                  ),
+                Flexible(
+                  child: Text(
+                    '${cut ? '‹ ' : ''}$title',
+                    maxLines: showTime ? 1 : 2,
+                    softWrap: !showTime,
+                    overflow: TextOverflow.ellipsis,
+                    style: titleStyle,
+                  ),
+                ),
+
+              ]);
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 14, 0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleRow,
+                    if (showTime)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          '${fmt(p.start)} – ${fmt(p.end)}',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.clip,
+                          style: gs(12.5, w: FontWeight.w400, c: focus ? TP.selSub : const Color(0xFF9AAAC0)),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            }),
+            if (focus)
+              const Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 5,
+                child: ColoredBox(color: TP.orange),
+              ),
+          ]),
         ),
       ),
     );

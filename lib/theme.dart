@@ -28,7 +28,7 @@ class TP {
   static const softBlue = Color(0xFFBFD8FF); // date, NEXT, "Playing"
   static const selText = Color(0xFF050B14); // text on the white selection
   static const selSub = Color(0xFF1B2B3D); // second line on the white selection
-  static const tileEdge = Color(0x616EA5FF); // thin outline around guide tiles
+  static const tileEdge = Color(0xFF2A4160); // guide grid dividers
   static const timeText = Color(0xFFC8D6EE); // start–end times in tiles
   static const orangeDeep = Color(0xFFFFA53A);
   static const softGold = Color(0xFFE0A04A); // only for "Playing" and "New"

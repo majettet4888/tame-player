@@ -307,22 +307,6 @@ class KeyCap extends StatelessWidget {
   }
 }
 
-/// The glowing blue dot that marks the channel that's playing.
-class GlowDot extends StatelessWidget {
-  final double size;
-  const GlowDot({super.key, this.size = 12});
-  @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [Color(0xFF9CC4FF), Color(0xFF9CC4FF), Color(0xFF2F6DFF)], stops: [0, 0.32, 0.4]),
-          boxShadow: [BoxShadow(color: Color(0xCC3F7DFF), blurRadius: 10)],
-        ),
-      );
-}
-
 /// Little bouncing sound bars shown next to "Playing".
 class PlayingBars extends StatefulWidget {
   final Color color;
