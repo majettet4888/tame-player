@@ -311,7 +311,7 @@ class GlassTile extends StatelessWidget {
         child: ClipRRect(
           borderRadius: radius,
           child: BackdropFilter.grouped(
-            enabled: !focused,
+            enabled: false,
             filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: AnimatedContainer(
               duration: duration,
@@ -409,6 +409,7 @@ class GlassChannelCell extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(14),
     child: BackdropFilter.grouped(
+      enabled: false,
       filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
       child: AnimatedContainer(
         duration: MediaQuery.of(context).disableAnimations

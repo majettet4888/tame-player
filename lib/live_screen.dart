@@ -1918,12 +1918,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }) => TextStyle(fontFamily: 'Inter', fontSize: size, fontWeight: weight, color: color);
 
   Widget _guideBackdrop() {
-    final ch = cur ?? playing;
-    final program = ch == null ? null : app.progAt(ch, cur == null ? DateTime.now() : cursor);
     return Positioned.fill(
       child: IgnorePointer(
-        // only real show artwork tints the screen (channel logos are mostly white and wash it out)
-        child: ContentBackdrop(look: _guideLook, artworkUrl: program?.artworkUrl),
+        // painted exactly like the side panels, so the guide and the panels are the same color on the TV
+        child: DecoratedBox(decoration: BoxDecoration(gradient: _panelGrad)),
       ),
     );
   }
