@@ -19,84 +19,55 @@ class TameLook {
   final Color accent; // the ONE accent color: "Playing", now-line, progress dot
   const TameLook(this.name, this.base, this.background, this.accent);
 
-  // In-between depth: rich and deep, not near-black and not bright. Pure blues stay blue on Samsung TVs.
-  static const sapphireGold = TameLook(
-    'Sapphire & gold',
-    Color(0xFF071A55),
-    LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF0B2668), Color(0xFF071A55), Color(0xFF04113A)],
-      stops: [0, 0.55, 1],
-    ),
-    Color(0xFFE8B84A),
-  );
-
-  static const royalOrange = TameLook(
-    'Royal & orange',
-    Color(0xFF0A2463),
-    LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF12347E), Color(0xFF0A2463), Color(0xFF061845)],
-      stops: [0, 0.55, 1],
-    ),
+  // Low-saturation navies: Samsung TVs blow saturated blue up into electric blue/purple,
+  // so these keep the blue quiet and let the white, orange and red do the popping.
+  static const slateNavy = TameLook(
+    'Slate navy',
+    Color(0xFF111D30),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1A2A42), Color(0xFF111D30), Color(0xFF0B1422)], stops: [0, 0.55, 1]),
     Color(0xFFFF8A2B),
   );
 
-  static const midnightNavy = TameLook(
-    'Midnight navy',
-    Color(0xFF0A1C3F),
-    LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF13305E), Color(0xFF0A1C3F), Color(0xFF06122B)],
-      stops: [0, 0.55, 1],
-    ),
+  static const steelBlue = TameLook(
+    'Steel blue',
+    Color(0xFF14253A),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1E3552), Color(0xFF14253A), Color(0xFF0D1929)], stops: [0, 0.55, 1]),
     Color(0xFFF0A04B),
   );
 
-  static const oceanBlue = TameLook(
-    'Ocean blue',
-    Color(0xFF07275A),
-    LinearGradient(
-      begin: Alignment(-0.6, -1),
-      end: Alignment(0.6, 1),
-      colors: [Color(0xFF0C3B7A), Color(0xFF07275A), Color(0xFF051A40)],
-      stops: [0, 0.55, 1],
-    ),
+  static const harborBlue = TameLook(
+    'Harbor blue',
+    Color(0xFF0F2333),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF173349), Color(0xFF0F2333), Color(0xFF0A1824)], stops: [0, 0.55, 1]),
     Color(0xFFFFA94D),
+  );
+
+  static const sapphireGold = TameLook(
+    'Sapphire & gold',
+    Color(0xFF121B36),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1A284C), Color(0xFF121B36), Color(0xFF0C1226)], stops: [0, 0.55, 1]),
+    Color(0xFFE8B84A),
   );
 
   static const sapphireViolet = TameLook(
     'Sapphire to violet',
-    Color(0xFF11164C),
-    LinearGradient(
-      begin: Alignment(-0.6, -1),
-      end: Alignment(0.6, 1),
-      colors: [Color(0xFF0C2462), Color(0xFF14174E), Color(0xFF241444)],
-      stops: [0, 0.55, 1],
-    ),
+    Color(0xFF16183A),
+    LinearGradient(begin: Alignment(-0.6, -1), end: Alignment(0.6, 1), colors: [Color(0xFF1A2648), Color(0xFF17193C), Color(0xFF22183A)], stops: [0, 0.55, 1]),
     Color(0xFFFF9F6B),
   );
 
   static const twilight = TameLook(
     'Twilight',
-    Color(0xFF111748),
-    LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFF0C1F5C), Color(0xFF151A4C), Color(0xFF2A1C4A), Color(0xFF3A2046)],
-      stops: [0, 0.45, 0.8, 1],
-    ),
+    Color(0xFF151A34),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B2546), Color(0xFF171B38), Color(0xFF241D38), Color(0xFF2E2036)], stops: [0, 0.45, 0.8, 1]),
     Color(0xFFFFB07A),
   );
 
   static const byId = {
+    'slate': slateNavy,
+    'steel': steelBlue,
+    'harbor': harborBlue,
     'sapgold': sapphireGold,
-    'royal': royalOrange,
-    'navy': midnightNavy,
-    'ocean': oceanBlue,
     'sapviolet': sapphireViolet,
     'twilight': twilight,
   };

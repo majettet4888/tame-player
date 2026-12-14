@@ -768,7 +768,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       }),
       _SetItem('Time format', app.use24 ? '24-hour' : '12-hour', (d) => app.setUse24(!app.use24)),
       _SetItem.header('Appearance'),
-      _choice('Color theme', 'guideTheme', 'royal', {
+      _choice('Color theme', 'guideTheme', 'slate', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
       _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3])),
@@ -1901,7 +1901,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  TameLook get _guideLook => TameLook.byId[app.opt('guideTheme', 'royal')] ?? TameLook.royalOrange;
+  TameLook get _guideLook => TameLook.byId[app.opt('guideTheme', 'slate')] ?? TameLook.slateNavy;
 
   TextStyle _guideText(double size, {
     FontWeight weight = FontWeight.w400,
