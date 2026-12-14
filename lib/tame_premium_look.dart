@@ -99,6 +99,13 @@ class TameLook {
     Color(0xFFFFB07A),
   );
 
+  static const royalNight = TameLook(
+    'Royal night',
+    Color(0xFF0A1440),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0E1B52), Color(0xFF0A1440), Color(0xFF070E2E)], stops: [0, 0.6, 1]),
+    Color(0xFFFFB25C),
+  );
+
   static const byId = {
     'slate': slateNavy,
     'dusk': duskBlue,
@@ -111,6 +118,7 @@ class TameLook {
     'wine': burgundyWine,
     'teal': tealCopper,
     'twilight': twilight,
+    'royalnight': royalNight,
   };
 
   /// Pre-darken and calm the colors for TVs that boost brightness and saturation (Samsung "vivid"),
