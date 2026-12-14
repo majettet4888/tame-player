@@ -63,6 +63,42 @@ class TameLook {
     Color(0xFFE08A2C),
   );
 
+  // From the Apple TV demo (exact demo colors)
+  static const sapphireGold = TameLook(
+    'Sapphire & gold',
+    Color(0xFF061547),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B2470), Color(0xFF061547), Color(0xFF040E33)], stops: [0, 0.6, 1]),
+    Color(0xFFE8B84A),
+  );
+
+  static const sapphireViolet = TameLook(
+    'Sapphire to violet',
+    Color(0xFF1B1660),
+    LinearGradient(begin: Alignment(-0.35, -1), end: Alignment(0.35, 1), colors: [Color(0xFF0A2A7A), Color(0xFF1B1660), Color(0xFF3A1260)], stops: [0, 0.5, 1]),
+    Color(0xFFFF9F6B),
+  );
+
+  static const burgundyWine = TameLook(
+    'Burgundy wine',
+    Color(0xFF2A0714),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3D0B1D), Color(0xFF2A0714), Color(0xFF1C040D)], stops: [0, 0.6, 1]),
+    Color(0xFFE9B65A),
+  );
+
+  static const tealCopper = TameLook(
+    'Deep teal & copper',
+    Color(0xFF03282F),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF053A45), Color(0xFF03282F), Color(0xFF021B20)], stops: [0, 0.6, 1]),
+    Color(0xFFE58B4A),
+  );
+
+  static const twilight = TameLook(
+    'Twilight',
+    Color(0xFF1E1F55),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF0B1A4F), Color(0xFF1E1F55), Color(0xFF4A2A55), Color(0xFF6A3550)], stops: [0, 0.45, 0.8, 1]),
+    Color(0xFFFFB07A),
+  );
+
   static const byId = {
     'slate': slateNavy,
     'dusk': duskBlue,
@@ -70,6 +106,11 @@ class TameLook {
     'storm': stormIndigo,
     'espresso': espresso,
     'bronze': bronze,
+    'sapgold': sapphireGold,
+    'sapviolet': sapphireViolet,
+    'wine': burgundyWine,
+    'teal': tealCopper,
+    'twilight': twilight,
   };
 
   /// Pre-darken and calm the colors for TVs that boost brightness and saturation (Samsung "vivid"),
@@ -79,10 +120,10 @@ class TameLook {
     Color fix(Color c) {
       final h = HSLColor.fromColor(c);
       // blues get boosted the most on these TVs, warm browns much less
-      final blue = (h.hue > 190 && h.hue < 280) ? 1.0 : 0.85;
+      final blue = (h.hue > 200 && h.hue < 290) ? 1.0 : 0.9;
       final k = strength * blue;
       return h
-          .withLightness((h.lightness * (1 - 0.38 * k)).clamp(0.0, 1.0))
+          .withLightness((h.lightness * (1 - 0.5 * k)).clamp(0.0, 1.0))
           .withSaturation((h.saturation * (1 - 0.45 * k)).clamp(0.0, 1.0))
           .toColor();
     }
@@ -289,7 +330,7 @@ class GlassTile extends StatelessWidget {
               child: Stack(clipBehavior: Clip.none, children: [
                 if (focused)
                   Positioned(
-                    left: -(compact ? 3 : 16),
+                    left: compact ? -3.0 : -16.0,
                     top: 0,
                     bottom: 0,
                     width: 6,
