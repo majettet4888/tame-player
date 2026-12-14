@@ -939,7 +939,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   void _scrollMenu() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_menuScroll.hasClients) return;
-      final target = (menuIdx * 48.0 - 220).clamp(0.0, _menuScroll.position.maxScrollExtent).toDouble();
+      // rows are 54 high: keep the highlighted row in the middle of the list
+      final view = _menuScroll.position.viewportDimension;
+      final target = (menuIdx * 54.0 + 27 - view / 2).clamp(0.0, _menuScroll.position.maxScrollExtent).toDouble();
       _menuScroll.animateTo(target, duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
     });
   }
@@ -1389,8 +1391,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       case 'down':
         {
           menuIdx = (menuIdx + (a == 'up' ? -1 : 1) + items.length) % items.length;
-          final m = items[menuIdx];
-          if (m.kind == 'cat') _setCategory(m.cat); // the guide follows as you scroll
+          // the guide stays put while you browse; it changes when you press OK on a group
           _scrollMenu();
           setState(() {});
         }
