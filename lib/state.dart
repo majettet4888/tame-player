@@ -467,7 +467,8 @@ class AppState extends ChangeNotifier {
     var t = rangeStart;
     void gap(DateTime a, DateTime b) {
       while (a.isBefore(b)) {
-        var e = DateTime(a.year, a.month, a.day, a.hour).add(const Duration(hours: 1));
+        // empty blocks follow the half-hour marks on the timeline
+        var e = DateTime(a.year, a.month, a.day, a.hour, a.minute < 30 ? 30 : 0).add(Duration(hours: a.minute < 30 ? 0 : 1));
         if (e.isAfter(b)) e = b;
         out.add(Program(a, e, 'No guide info', '', placeholder: true));
         a = e;

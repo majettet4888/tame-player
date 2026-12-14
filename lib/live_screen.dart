@@ -2122,7 +2122,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     ),
                   ),
                 ),
-                for (var i = 0; i <= winMin ~/ 30; i++)
+                for (var i = 0; i < winMin ~/ 30; i++)
                   Positioned(
                     left: kChW + i * 30 * pxPerMin,
                     top: 0,
