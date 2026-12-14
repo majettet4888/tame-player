@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 import 'dart:io' show Platform, exit;
 import 'dart:ui' show ImageFilter;
@@ -106,6 +107,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   double get _guideWidth => sw - 2 * _guideInset;
   double get pxPerMin => roomy ? (_guideWidth - kChW) / 125 : 980 / 150;
   static final String _defSize = Platform.isAndroid ? 'large' : 'small';
+  double get _guideTop =>
+      _guideHeroHeight + math.max(0.0, sh - _guideHeroHeight - _timelineHeight - _guideFooterHeight - rows * rowH - 4);
   int get rows => clampI(((sh - _guideHeroHeight - _timelineHeight - _guideFooterHeight) / rowH).floor(), 3, 30);
   int get winMin => ((_guideWidth - kChW) / pxPerMin).floor();
   String _catId = '__all';
@@ -765,7 +768,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       }),
       _SetItem('Time format', app.use24 ? '24-hour' : '12-hour', (d) => app.setUse24(!app.use24)),
       _SetItem.header('Appearance'),
-      _choice('Color theme', 'guideTheme', 'sapgold', {
+      _choice('Color theme', 'guideTheme', 'royal', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
       _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3])),
@@ -1898,7 +1901,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  TameLook get _guideLook => TameLook.byId[app.opt('guideTheme', 'sapgold')] ?? TameLook.sapphireGold;
+  TameLook get _guideLook => TameLook.byId[app.opt('guideTheme', 'royal')] ?? TameLook.royalOrange;
 
   TextStyle _guideText(double size, {
     FontWeight weight = FontWeight.w400,
@@ -1930,12 +1933,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             decoration: BoxDecoration(color: const Color(0x38FFFFFF), borderRadius: BorderRadius.circular(2)),
           ),
         ),
-        SizedBox(width: constraints.maxWidth * value, height: 4, child: const ColoredBox(color: TameText.primary)),
+        SizedBox(width: constraints.maxWidth * value, height: 4, child: const ColoredBox(color: TP.orange)),
         Positioned(
           left: (constraints.maxWidth - dot) * value,
           child: SizedBox.square(
             dimension: dot,
-            child: DecoratedBox(decoration: BoxDecoration(color: _guideLook.accent, shape: BoxShape.circle)),
+            child: DecoratedBox(decoration: const BoxDecoration(color: TP.orange, shape: BoxShape.circle)),
           ),
         ),
       ]);
@@ -1962,7 +1965,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           // channel line: plain grey text, no box
           Flexible(
               child: Text('${ch.num}  ·  ${app.nameOf(ch)}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(16, weight: FontWeight.w500, color: TameText.secondary))),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(21, weight: FontWeight.w600, color: const Color(0xFFBFD4F5)))),
           if (ch.catchup) ...[
             const SizedBox(width: 12),
             const Icon(Icons.history_rounded, size: 22, color: TameText.secondary),
@@ -1971,8 +1974,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavHeart(on: true, size: 26)),
           if (ch.id == playingId) ...[
             const SizedBox(width: 14),
-            Icon(Icons.play_arrow_rounded, size: 18, color: _guideLook.accent),
-            Text(' Playing', style: _guideText(16, weight: FontWeight.w500, color: _guideLook.accent)),
+            Icon(Icons.play_arrow_rounded, size: 22, color: _guideLook.accent),
+            Text(' Playing', style: _guideText(19, weight: FontWeight.w600, color: _guideLook.accent)),
           ],
         ]),
         const SizedBox(height: 5),
@@ -1980,8 +1983,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           final (t0, tag) = splitTag(p.title);
           final title = t0;
           return Row(children: [
-            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(54, weight: FontWeight.w700).copyWith(height: 1.04))),
-            if (tag != null) ...[const SizedBox(width: 8), Text(tag, style: _guideText(12, color: TameText.secondary))],
+            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(42, weight: FontWeight.w700).copyWith(height: 1.08))),
+            if (tag != null) ...[const SizedBox(width: 10), Text(tag, style: _guideText(15, weight: FontWeight.w700, color: TP.orange))],
           ]);
         }),
         const SizedBox(height: 6),
@@ -2020,7 +2023,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               p.desc,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: _guideText(16, color: TameText.secondary),
+              style: _guideText(17, color: const Color(0xFF9FB4D3)),
             ),
           ),
         ],
@@ -2084,9 +2087,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
     return Positioned(
       left: _guideInset,
-      top: _guideHeroHeight,
+      top: _guideTop,
       width: _guideWidth,
-      height: sh - _guideHeroHeight - _guideFooterHeight,
+      height: sh - _guideTop - _guideFooterHeight,
       child: BackdropGroup(
         child: Stack(clipBehavior: Clip.none, children: [
           // header

@@ -19,42 +19,74 @@ class TameLook {
   final Color accent; // the ONE accent color: "Playing", now-line, progress dot
   const TameLook(this.name, this.base, this.background, this.accent);
 
+  // In-between depth: rich and deep, not near-black and not bright. Pure blues stay blue on Samsung TVs.
   static const sapphireGold = TameLook(
     'Sapphire & gold',
-    Color(0xFF040B24),
+    Color(0xFF071A55),
     LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [Color(0xFF07143A), Color(0xFF040B24), Color(0xFF020615)],
-      stops: [0, 0.6, 1],
+      colors: [Color(0xFF0B2668), Color(0xFF071A55), Color(0xFF04113A)],
+      stops: [0, 0.55, 1],
     ),
     Color(0xFFE8B84A),
   );
 
-  static const sapphireViolet = TameLook(
-    'Sapphire to violet',
-    Color(0xFF0A0826),
+  static const royalOrange = TameLook(
+    'Royal & orange',
+    Color(0xFF0A2463),
+    LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0xFF12347E), Color(0xFF0A2463), Color(0xFF061845)],
+      stops: [0, 0.55, 1],
+    ),
+    Color(0xFFFF8A2B),
+  );
+
+  static const midnightNavy = TameLook(
+    'Midnight navy',
+    Color(0xFF0A1C3F),
+    LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [Color(0xFF13305E), Color(0xFF0A1C3F), Color(0xFF06122B)],
+      stops: [0, 0.55, 1],
+    ),
+    Color(0xFFF0A04B),
+  );
+
+  static const oceanBlue = TameLook(
+    'Ocean blue',
+    Color(0xFF07275A),
     LinearGradient(
       begin: Alignment(-0.6, -1),
       end: Alignment(0.6, 1),
-      colors: [Color(0xFF071740), Color(0xFF0E0B33), Color(0xFF1C0A30)],
-      stops: [0, 0.5, 1],
+      colors: [Color(0xFF0C3B7A), Color(0xFF07275A), Color(0xFF051A40)],
+      stops: [0, 0.55, 1],
+    ),
+    Color(0xFFFFA94D),
+  );
+
+  static const sapphireViolet = TameLook(
+    'Sapphire to violet',
+    Color(0xFF11164C),
+    LinearGradient(
+      begin: Alignment(-0.6, -1),
+      end: Alignment(0.6, 1),
+      colors: [Color(0xFF0C2462), Color(0xFF14174E), Color(0xFF241444)],
+      stops: [0, 0.55, 1],
     ),
     Color(0xFFFF9F6B),
   );
 
   static const twilight = TameLook(
     'Twilight',
-    Color(0xFF0A0C24),
+    Color(0xFF111748),
     LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: [
-        Color(0xFF070F30),
-        Color(0xFF0E0F2C),
-        Color(0xFF231430),
-        Color(0xFF34182E),
-      ],
+      colors: [Color(0xFF0C1F5C), Color(0xFF151A4C), Color(0xFF2A1C4A), Color(0xFF3A2046)],
       stops: [0, 0.45, 0.8, 1],
     ),
     Color(0xFFFFB07A),
@@ -62,6 +94,9 @@ class TameLook {
 
   static const byId = {
     'sapgold': sapphireGold,
+    'royal': royalOrange,
+    'navy': midnightNavy,
+    'ocean': oceanBlue,
     'sapviolet': sapphireViolet,
     'twilight': twilight,
   };
@@ -159,7 +194,7 @@ class ContentBackdrop extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: [
                 look.base.withValues(alpha: 0),
-                look.base.withValues(alpha: 0.96),
+                look.base.withValues(alpha: 0.9),
               ],
               stops: const [0, 0.6],
             ),

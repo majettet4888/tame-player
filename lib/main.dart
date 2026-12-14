@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -134,10 +135,10 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: RadialGradient(colors: [
-              color.withAlpha((strength * 150).round()),
-              color.withAlpha((strength * 55).round()),
+              color.withAlpha((strength * 200).round().clamp(0, 255)),
+              color.withAlpha((strength * 70).round().clamp(0, 255)),
               color.withAlpha(0),
-            ], stops: const [0, 0.45, 1]),
+            ], stops: const [0, 0.4, 1]),
           ),
         ),
       );
@@ -153,48 +154,114 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
             builder: (context, _) {
               final t = c.value;
               final l = lights.value * 2 * math.pi;
-              // 0–0.1 lights · 0.05–0.2 logo pops · 0.22–0.3 name · hold · 0.82–1 logo grows, then everything fades
-              // 10 s: lights 0–0.8 s · logo pops 0.4–1.4 s · name 1.6–2.2 s · hold · logo grows 8.6–10 s · fades in the last 0.5 s
-              final inT = _c01(t / 0.08);
-              final pop = Curves.easeOutBack.transform(_c01((t - 0.04) / 0.1));
-              final nameIn = _c01((t - 0.16) / 0.06);
-              final grow = Curves.easeIn.transform(_c01((t - 0.86) / 0.14));
-              final out = Curves.easeIn.transform(_c01((t - 0.95) / 0.05)); // the screen only uncovers at the very end
-              final scale = (0.35 + 0.65 * pop) * (1 + 0.04 * math.sin(l * 2) * (1 - grow)) + 1.6 * grow;
+              // deep sapphire stage · light bloom · logo rises out of a blur · gold line opens · a light sweep crosses the name · logo flies toward you
+              final inT = Curves.easeOut.transform(_c01(t / 0.1));
+              final pop = Curves.easeOutCubic.transform(_c01((t - 0.05) / 0.12));
+              final blur = 18 * (1 - pop);
+              final lineIn = Curves.easeOutCubic.transform(_c01((t - 0.15) / 0.1));
+              final nameIn = Curves.easeOut.transform(_c01((t - 0.18) / 0.08));
+              final sweep = _c01((t - 0.28) / 0.16); // light passes across the logo and name
+              final sweep2 = _c01((t - 0.6) / 0.16);
+              final grow = Curves.easeInCubic.transform(_c01((t - 0.86) / 0.14));
+              final out = Curves.easeIn.transform(_c01((t - 0.93) / 0.07));
+              final scale = (0.82 + 0.18 * pop) * (1 + 0.015 * math.sin(l * 2) * (1 - grow)) + 2.2 * grow;
+              final s = sweep2 > 0 ? sweep2 : sweep;
+              Widget sheen(Widget child) => ShaderMask(
+                    blendMode: BlendMode.srcATop,
+                    shaderCallback: (r) => LinearGradient(
+                      begin: Alignment(-1 + 4 * s - 1.5, -0.4),
+                      end: Alignment(-1 + 4 * s - 0.5, 0.4),
+                      colors: const [Color(0x00FFFFFF), Color(0xB3FFFFFF), Color(0x00FFFFFF)],
+                      stops: const [0, 0.5, 1],
+                    ).createShader(r),
+                    child: child,
+                  );
               return IgnorePointer(
                 child: Opacity(
                   opacity: 1 - out,
                   child: LayoutBuilder(builder: (context, box) {
-                    final cx = box.maxWidth / 2, cy = box.maxHeight / 2 - 30;
+                    final cx = box.maxWidth / 2, cy = box.maxHeight / 2 - 40;
                     final r = math.min(box.maxWidth, box.maxHeight);
-                    final strength = inT * (0.75 + 0.25 * math.sin(l * 3));
+                    final strength = inT * (0.85 + 0.15 * math.sin(l * 2));
                     return Container(
-                      color: Colors.white,
+                      decoration: const BoxDecoration(
+                        gradient: RadialGradient(
+                          center: Alignment(0, -0.15),
+                          radius: 1.15,
+                          colors: [Color(0xFF0E2C78), Color(0xFF071A52), Color(0xFF020818)],
+                          stops: [0, 0.5, 1],
+                        ),
+                      ),
                       child: Stack(children: [
-                        // white opening screen, like the original Tamé icon
+                        // slow rays turning behind the logo
                         Positioned.fill(
-                          child: Container(
-                            decoration: const BoxDecoration(
-                              gradient: RadialGradient(radius: 1.1, colors: [Color(0xFFFFFFFF), Color(0xFFE9EEF6)], stops: [0.45, 1]),
+                          child: Opacity(
+                            opacity: 0.22 * inT,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: SweepGradient(
+                                  center: Alignment(0, (cy / box.maxHeight) * 2 - 1),
+                                  transform: GradientRotation(l / 3),
+                                  colors: const [
+                                    Color(0x00FFFFFF), Color(0x55A9C8FF), Color(0x00FFFFFF), Color(0x40FFB45A),
+                                    Color(0x00FFFFFF), Color(0x55A9C8FF), Color(0x00FFFFFF), Color(0x40FFB45A), Color(0x00FFFFFF),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                        // subtle drifting lights behind the logo
-                        _glow(TP.orange, r * 0.85, Offset(cx + r * 0.16 * math.cos(l), cy + r * 0.08 * math.sin(l)), strength * 0.35),
-                        _glow(const Color(0xFF3A8DFF), r * 0.95, Offset(cx - r * 0.18 * math.cos(l + 1), cy - r * 0.09 * math.sin(l + 1)),
-                            strength * 0.4),
+                        // warm and cool light blooms
+                        _glow(const Color(0xFFFF9A3C), r * 0.9, Offset(cx + r * 0.22 * math.cos(l), cy + r * 0.06 * math.sin(l)), strength * 0.45),
+                        _glow(const Color(0xFF3D7BFF), r * 1.05, Offset(cx - r * 0.24 * math.cos(l + 1), cy - r * 0.07 * math.sin(l + 1)), strength * 0.55),
+                        _glow(Colors.white, r * 0.55, Offset(cx, cy - 40), strength * 0.18 * pop),
                         Center(
-                          child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            Transform.scale(scale: scale, child: Image.asset('assets/logo.png', width: 210)),
-                            const SizedBox(height: 28),
-                            Opacity(
-                              opacity: nameIn * (1 - _c01(grow * 2.5)),
-                              child: Transform.translate(
-                                offset: Offset(0, 12 * (1 - nameIn)),
-                                child: const Wordmark(size: 92, onWhite: true, align: CrossAxisAlignment.center),
+                          child: Transform.translate(
+                            offset: const Offset(0, -20),
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Opacity(
+                                opacity: pop,
+                                child: Transform.scale(
+                                  scale: scale,
+                                  child: ImageFiltered(
+                                    imageFilter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(48),
+                                        boxShadow: [
+                                          BoxShadow(color: const Color(0xFFFF9A3C).withAlpha((90 * pop).round()), blurRadius: 70, spreadRadius: 4),
+                                          const BoxShadow(color: Color(0x99000000), blurRadius: 40, offset: Offset(0, 20)),
+                                        ],
+                                      ),
+                                      child: sheen(Image.asset('assets/logo.png', width: 210)),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ]),
+                              const SizedBox(height: 34),
+                              Opacity(
+                                opacity: nameIn * (1 - _c01(grow * 3)),
+                                child: Transform.translate(
+                                  offset: Offset(0, 16 * (1 - nameIn)),
+                                  child: sheen(const Wordmark(size: 96, align: CrossAxisAlignment.center)),
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                              // gold line opens from the center
+                              Opacity(
+                                opacity: lineIn * (1 - _c01(grow * 3)),
+                                child: Container(
+                                  width: 360 * lineIn,
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(2),
+                                    gradient: const LinearGradient(colors: [Color(0x00F2B544), Color(0xFFF2B544), Color(0xFFFF8A2B), Color(0x00FF8A2B)]),
+                                    boxShadow: const [BoxShadow(color: Color(0x99FF9A3C), blurRadius: 14)],
+                                  ),
+                                ),
+                              ),
+                            ]),
+                          ),
                         ),
                       ]),
                     );
