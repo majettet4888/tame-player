@@ -1902,6 +1902,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
+  // side panels use the chosen color theme instead of the old bright blue
+  LinearGradient get _panelGrad {
+    final g = _guideLook.background as LinearGradient;
+    return LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: g.colors, stops: g.stops);
+  }
+
   TameLook get _guideLook =>
       (TameLook.byId[app.opt('guideTheme', 'slate')] ?? TameLook.slateNavy).tvCorrected(app.opt('tvcolor', 'on') == 'on' ? 1 : 0);
 
@@ -2794,8 +2800,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       bottom: 0,
       width: 410,
       child: Container(
-        decoration: const BoxDecoration(
-          gradient: TP.panelGrad,
+        decoration: BoxDecoration(
+          gradient: _panelGrad,
           border: Border(right: BorderSide(color: Color(0x29C9D2DC))),
         ),
         padding: const EdgeInsets.only(top: 22, bottom: 14),
@@ -2893,8 +2899,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             builder: (context, v, child) => Transform.translate(offset: Offset(460 * v, 0), child: child),
             child: Container(
               padding: const EdgeInsets.only(top: 26, bottom: 14),
-              decoration: const BoxDecoration(
-                gradient: TP.panelGrad,
+              decoration: BoxDecoration(
+                gradient: _panelGrad,
                 border: Border(left: BorderSide(color: Color(0x29C9D2DC))),
                 boxShadow: [BoxShadow(color: Color(0xB3000000), blurRadius: 50, offset: Offset(-14, 0))],
               ),
@@ -3002,8 +3008,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           width: 480,
           child: Container(
             padding: const EdgeInsets.fromLTRB(0, 26, 0, 14),
-            decoration: const BoxDecoration(
-              gradient: TP.panelGrad,
+            decoration: BoxDecoration(
+              gradient: _panelGrad,
               border: Border(left: BorderSide(color: Color(0x736EA5FF))),
               boxShadow: [BoxShadow(color: Color(0xB3000000), blurRadius: 50, offset: Offset(-14, 0))],
             ),

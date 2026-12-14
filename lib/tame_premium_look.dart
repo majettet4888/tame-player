@@ -127,12 +127,12 @@ class TameLook {
     if (strength <= 0) return this;
     Color fix(Color c) {
       final h = HSLColor.fromColor(c);
-      // blues get boosted the most on these TVs, warm browns much less
+      // The TV lifts dark colors and washes them toward gray: darken, and keep (slightly boost) the color.
       final blue = (h.hue > 200 && h.hue < 290) ? 1.0 : 0.9;
       final k = strength * blue;
       return h
-          .withLightness((h.lightness * (1 - 0.5 * k)).clamp(0.0, 1.0))
-          .withSaturation((h.saturation * (1 - 0.45 * k)).clamp(0.0, 1.0))
+          .withLightness((h.lightness * (1 - 0.35 * k)).clamp(0.0, 1.0))
+          .withSaturation((h.saturation * (1 + 0.12 * strength)).clamp(0.0, 1.0))
           .toColor();
     }
     final g = background as LinearGradient;
@@ -318,7 +318,7 @@ class GlassTile extends StatelessWidget {
               decoration: BoxDecoration(
                 color: focused
                     ? Colors.white
-                    : Color(onNow ? 0x29FFFFFF : 0x1CFFFFFF), // clearly lighter than the dark background
+                    : Color(onNow ? 0x1CFFFFFF : 0x12FFFFFF), // clearly lighter than the dark background
                 borderRadius: radius,
                 border: outlined ? Border.all(color: TameText.tertiary) : null,
               ),
@@ -330,7 +330,7 @@ class GlassTile extends StatelessWidget {
                       gradient: const LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0x30FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
+                        colors: [Color(0x24FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
                         stops: [0, 0.04, 1],
                       ),
                     )
@@ -414,7 +414,7 @@ class GlassChannelCell extends StatelessWidget {
         duration: MediaQuery.of(context).disableAnimations
             ? Duration.zero
             : const Duration(milliseconds: 250),
-        color: Color(current ? 0x29FFFFFF : 0x12FFFFFF), // 16% / 7% white
+        color: Color(current ? 0x1FFFFFFF : 0x0DFFFFFF), // 16% / 7% white
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: child,
       ),
