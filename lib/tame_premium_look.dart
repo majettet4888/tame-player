@@ -79,7 +79,7 @@ class TameLook {
     Color fix(Color c) {
       final h = HSLColor.fromColor(c);
       // blues get boosted the most on these TVs, warm browns much less
-      final blue = (h.hue > 190 && h.hue < 280) ? 1.0 : 0.45;
+      final blue = (h.hue > 190 && h.hue < 280) ? 1.0 : 0.85;
       final k = strength * blue;
       return h
           .withLightness((h.lightness * (1 - 0.38 * k)).clamp(0.0, 1.0))
