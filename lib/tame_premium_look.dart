@@ -285,15 +285,17 @@ class GlassTile extends StatelessWidget {
                         stops: [0, 0.04, 1],
                       ),
                     )
-                  : BoxDecoration(
-                      borderRadius: radius,
-                      // orange edge on the left of the selected show
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFE08A2C), Color(0xFFE08A2C), Color(0x00E08A2C), Color(0x00E08A2C)],
-                        stops: [0, 0.012, 0.012, 1],
-                      ),
-                    ),
-              child: Column(
+                  : null,
+              child: Stack(clipBehavior: Clip.none, children: [
+                if (focused)
+                  Positioned(
+                    left: -(compact ? 3 : 16),
+                    top: 0,
+                    bottom: 0,
+                    width: 6,
+                    child: const ColoredBox(color: Color(0xFFE08A2C)), // orange edge on the selected show
+                  ),
+                Positioned.fill(child: Align(alignment: compact ? Alignment.center : Alignment.centerLeft, child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -335,7 +337,8 @@ class GlassTile extends StatelessWidget {
                       ),
                     ),
                 ],
-              ),
+              ))),
+              ]),
             ),
           ),
         ),
