@@ -19,58 +19,81 @@ class TameLook {
   final Color accent; // the ONE accent color: "Playing", now-line, progress dot
   const TameLook(this.name, this.base, this.background, this.accent);
 
-  // Low-saturation navies: Samsung TVs blow saturated blue up into electric blue/purple,
-  // so these keep the blue quiet and let the white, orange and red do the popping.
+  // The six picks from the color demo (exact demo colors). On TVs, tvCorrected() is applied so the
+  // screen shows these colors instead of brightening them into electric blue.
   static const slateNavy = TameLook(
     'Slate navy',
     Color(0xFF111D30),
-    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1A2A42), Color(0xFF111D30), Color(0xFF0B1422)], stops: [0, 0.55, 1]),
-    Color(0xFFFF8A2B),
+    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF1A2A42), Color(0xFF111D30), Color(0xFF0B1422)], stops: [0, 0.55, 1]),
+    Color(0xFFE08A2C),
   );
 
-  static const steelBlue = TameLook(
-    'Steel blue',
-    Color(0xFF14253A),
-    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1E3552), Color(0xFF14253A), Color(0xFF0D1929)], stops: [0, 0.55, 1]),
-    Color(0xFFF0A04B),
+  static const duskBlue = TameLook(
+    'Dusk blue',
+    Color(0xFF26385A),
+    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF33476A), Color(0xFF26385A), Color(0xFF1A2944)], stops: [0, 0.55, 1]),
+    Color(0xFFE08A2C),
   );
 
-  static const harborBlue = TameLook(
-    'Harbor blue',
-    Color(0xFF0F2333),
-    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF173349), Color(0xFF0F2333), Color(0xFF0A1824)], stops: [0, 0.55, 1]),
-    Color(0xFFFFA94D),
+  static const denim = TameLook(
+    'Denim',
+    Color(0xFF2C4468),
+    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3A5680), Color(0xFF2C4468), Color(0xFF1F3250)], stops: [0, 0.55, 1]),
+    Color(0xFFE08A2C),
   );
 
-  static const sapphireGold = TameLook(
-    'Sapphire & gold',
-    Color(0xFF121B36),
-    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1A284C), Color(0xFF121B36), Color(0xFF0C1226)], stops: [0, 0.55, 1]),
-    Color(0xFFE8B84A),
+  static const stormIndigo = TameLook(
+    'Storm indigo',
+    Color(0xFF2A2F52),
+    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF363C62), Color(0xFF2A2F52), Color(0xFF1E2240)], stops: [0, 0.55, 1]),
+    Color(0xFFE08A2C),
   );
 
-  static const sapphireViolet = TameLook(
-    'Sapphire to violet',
-    Color(0xFF16183A),
-    LinearGradient(begin: Alignment(-0.6, -1), end: Alignment(0.6, 1), colors: [Color(0xFF1A2648), Color(0xFF17193C), Color(0xFF22183A)], stops: [0, 0.55, 1]),
-    Color(0xFFFF9F6B),
+  static const espresso = TameLook(
+    'Espresso',
+    Color(0xFF2E211B),
+    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3E2C24), Color(0xFF2E211B), Color(0xFF201712)], stops: [0, 0.55, 1]),
+    Color(0xFFE08A2C),
   );
 
-  static const twilight = TameLook(
-    'Twilight',
-    Color(0xFF151A34),
-    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1B2546), Color(0xFF171B38), Color(0xFF241D38), Color(0xFF2E2036)], stops: [0, 0.45, 0.8, 1]),
-    Color(0xFFFFB07A),
+  static const bronze = TameLook(
+    'Bronze',
+    Color(0xFF3A291C),
+    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF4A3524), Color(0xFF3A291C), Color(0xFF2A1D14)], stops: [0, 0.55, 1]),
+    Color(0xFFE08A2C),
   );
 
   static const byId = {
     'slate': slateNavy,
-    'steel': steelBlue,
-    'harbor': harborBlue,
-    'sapgold': sapphireGold,
-    'sapviolet': sapphireViolet,
-    'twilight': twilight,
+    'dusk': duskBlue,
+    'denim': denim,
+    'storm': stormIndigo,
+    'espresso': espresso,
+    'bronze': bronze,
   };
+
+  /// Pre-darken and calm the colors for TVs that boost brightness and saturation (Samsung "vivid"),
+  /// so what shows on the TV matches the demo. strength 0 = no change.
+  TameLook tvCorrected(double strength) {
+    if (strength <= 0) return this;
+    Color fix(Color c) {
+      final h = HSLColor.fromColor(c);
+      // blues get boosted the most on these TVs, warm browns much less
+      final blue = (h.hue > 190 && h.hue < 280) ? 1.0 : 0.45;
+      final k = strength * blue;
+      return h
+          .withLightness((h.lightness * (1 - 0.38 * k)).clamp(0.0, 1.0))
+          .withSaturation((h.saturation * (1 - 0.45 * k)).clamp(0.0, 1.0))
+          .toColor();
+    }
+    final g = background as LinearGradient;
+    return TameLook(
+      name,
+      fix(base),
+      LinearGradient(begin: g.begin, end: g.end, colors: [for (final c in g.colors) fix(c)], stops: g.stops),
+      accent,
+    );
+  }
 }
 
 /// Text colors used on top of the looks (white, never gray boxes).
@@ -252,16 +275,24 @@ class GlassTile extends StatelessWidget {
               ),
               padding: EdgeInsets.symmetric(horizontal: compact ? 3 : 16),
               alignment: compact ? Alignment.center : Alignment.centerLeft,
-              foregroundDecoration: focused
+              foregroundDecoration: !focused
                   ? BoxDecoration(
+                      borderRadius: radius,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x30FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
+                        stops: [0, 0.04, 1],
+                      ),
+                    )
+                  : BoxDecoration(
                       borderRadius: radius,
                       // orange edge on the left of the selected show
                       gradient: const LinearGradient(
                         colors: [Color(0xFFE08A2C), Color(0xFFE08A2C), Color(0x00E08A2C), Color(0x00E08A2C)],
                         stops: [0, 0.012, 0.012, 1],
                       ),
-                    )
-                  : null,
+                    ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -277,8 +308,8 @@ class GlassTile extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontFamily: 'Inter',
-                            fontSize: (compact ? 12 : 16) * textScale,
-                            fontWeight: FontWeight.w600,
+                            fontSize: (compact ? 11 : 14) * textScale,
+                            fontWeight: FontWeight.w500,
                             color: focused
                                 ? TameText.onSelected
                                 : TameText.primary,
@@ -296,7 +327,7 @@ class GlassTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 12 * textScale,
+                          fontSize: 11 * textScale,
                           color: focused
                               ? TameText.onSelectedSub
                               : TameText.secondary,

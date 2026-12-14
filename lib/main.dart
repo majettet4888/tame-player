@@ -188,7 +188,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                         gradient: RadialGradient(
                           center: Alignment(0, -0.15),
                           radius: 1.15,
-                          colors: [Color(0xFF0E2C78), Color(0xFF071A52), Color(0xFF020818)],
+                          colors: [Color(0xFF22324F), Color(0xFF111D30), Color(0xFF070D18)],
                           stops: [0, 0.5, 1],
                         ),
                       ),

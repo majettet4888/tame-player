@@ -771,6 +771,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _choice('Color theme', 'guideTheme', 'slate', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
+      _choice('TV color correction', 'tvcolor', 'on', const {'on': 'On (match the demo)', 'off': 'Off'}),
       _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3])),
       _choice('Channel numbers', 'nums', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
       _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
@@ -1901,7 +1902,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  TameLook get _guideLook => TameLook.byId[app.opt('guideTheme', 'slate')] ?? TameLook.slateNavy;
+  TameLook get _guideLook =>
+      (TameLook.byId[app.opt('guideTheme', 'slate')] ?? TameLook.slateNavy).tvCorrected(app.opt('tvcolor', 'on') == 'on' ? 1 : 0);
 
   TextStyle _guideText(double size, {
     FontWeight weight = FontWeight.w400,
@@ -2265,7 +2267,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (app.opt('nums', 'on') == 'on') ...[
             SizedBox(
               width: 40 * guideScale + (ch.num >= 1000 ? 12 : 0),
-              child: Text('${ch.num}', maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: _guideText(15 * guideScale, color: TameText.tertiary)),
+              child: Text('${ch.num}', maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: _guideText(13 * guideScale, color: TameText.tertiary)),
             ),
             const SizedBox(width: 10),
           ] else
@@ -2277,7 +2279,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           ],
           Expanded(
             child: Text(app.nameOf(ch),
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: _guideText(16 * guideScale, weight: FontWeight.w500)),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: _guideText(14 * guideScale, weight: FontWeight.w500)),
           ),
           if (ch.catchup) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.history_rounded, size: 17 * guideScale, color: TameText.secondary)),
           if (ch.id == playingId)
