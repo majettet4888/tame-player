@@ -2630,8 +2630,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _video() {
     final full = _isFull;
     final ch = playing;
-    final showStripes = ch != null &&
-        (playError != null || ((!hasVideo || buffering) && DateTime.now().difference(_tuneAt) > const Duration(milliseconds: 900)));
+    // no "Tuning in" screen: while a channel connects the screen just stays dark; the card only shows a problem
+    final showStripes = ch != null && playError != null;
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
