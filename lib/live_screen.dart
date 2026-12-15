@@ -284,8 +284,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final ahead = app.opt('ahead', '30');
     final props = <String, String>{
       'cache': 'yes',
-      'demuxer-lavf-probesize': '500000',
-      'demuxer-lavf-analyzeduration': '0.8',
+      'demuxer-lavf-probesize': '200000', // smaller probe = picture starts sooner
+      'demuxer-lavf-analyzeduration': '0.4',
       'cache-pause-initial': 'no',
       'cache-pause-wait': '1',
       'cache-secs': ahead,
@@ -388,6 +388,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   // ---------------------------------------------------------------- playback
 
+  DateTime _tuneAt = DateTime(2000);
+  Timer? _tuneCardTimer;
+
   void _tune(Channel ch) {
     if (app.isLocked(ch) && !_unlocked) {
       _askPin(() => _tune(ch));
@@ -405,6 +408,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _triedAlt = false;
     });
     app.setLast(ch.id);
+    // the big "Tuning in" card only shows if the picture takes longer than a moment
+    _tuneAt = DateTime.now();
+    _tuneCardTimer?.cancel();
+    _tuneCardTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) setState(() {});
+    });
     _open();
   }
 
@@ -2621,7 +2630,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _video() {
     final full = _isFull;
     final ch = playing;
-    final showStripes = ch != null && (!hasVideo || buffering || playError != null);
+    final showStripes = ch != null &&
+        (playError != null || ((!hasVideo || buffering) && DateTime.now().difference(_tuneAt) > const Duration(milliseconds: 900)));
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
