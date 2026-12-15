@@ -450,3 +450,50 @@ class NowLine extends StatelessWidget {
     ],
   );
 }
+
+
+/// The "on air" light: a small orange dot with a soft glow that slowly breathes,
+/// like the light outside a TV studio. Marks the channel you're watching.
+class OnAirDot extends StatefulWidget {
+  final double size;
+  const OnAirDot({super.key, this.size = 10});
+  @override
+  State<OnAirDot> createState() => _OnAirDotState();
+}
+
+class _OnAirDotState extends State<OnAirDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.of(context).disableAnimations;
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final t = still ? 1.0 : Curves.easeInOut.transform(_c.value);
+        return Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFFFF8A2B),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFFF8A2B).withValues(alpha: 0.35 + 0.45 * t),
+                blurRadius: widget.size * (0.6 + 0.9 * t),
+                spreadRadius: widget.size * 0.15 * t,
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}

@@ -1990,8 +1990,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavHeart(on: true, size: 26)),
           if (ch.id == playingId) ...[
             const SizedBox(width: 14),
-            Icon(Icons.play_arrow_rounded, size: 22, color: _guideLook.accent),
-            Text(' Playing', style: _guideText(19, weight: FontWeight.w600, color: _guideLook.accent)),
+            const OnAirDot(size: 12),
+            const SizedBox(width: 8),
+            Text('Watching', style: _guideText(19, weight: FontWeight.w600, color: const Color(0xFFF0A04B))),
           ],
         ]),
         const SizedBox(height: 5),
@@ -2302,12 +2303,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (ch.id == playingId)
             Padding(
               padding: const EdgeInsets.only(left: 6),
-              child: Icon(
-                Icons.play_arrow_rounded,
-                size: 16 * guideScale,
-                color: _guideLook.accent,
-                semanticLabel: 'Current playback channel',
-              ),
+              child: Semantics(label: 'Current playback channel', child: OnAirDot(size: 10 * guideScale)),
             ),
           if (app.favs.contains(ch.id)) Padding(padding: const EdgeInsets.only(left: 6), child: FavHeart(on: true, size: 20 * guideScale)),
           ]),
