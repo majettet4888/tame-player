@@ -1981,7 +1981,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           // channel line: plain grey text, no box
           Flexible(
               child: Text('${ch.num}  ·  ${app.nameOf(ch)}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(21, weight: FontWeight.w600, color: const Color(0xFFBFD4F5)))),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(23, weight: FontWeight.w600, color: const Color(0xFFBFD4F5)))),
           if (ch.catchup) ...[
             const SizedBox(width: 12),
             const Icon(Icons.history_rounded, size: 22, color: TameText.secondary),
@@ -1995,12 +1995,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             Text('Watching', style: _guideText(19, weight: FontWeight.w600, color: const Color(0xFFF0A04B))),
           ],
         ]),
-        const SizedBox(height: 5),
+        const SizedBox(height: 7),
         Builder(builder: (context) {
           final (t0, tag) = splitTag(p.title);
           final title = t0;
           return Row(children: [
-            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(42, weight: FontWeight.w700).copyWith(height: 1.08))),
+            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(47, weight: FontWeight.w700).copyWith(height: 1.08))),
             if (tag != null) ...[const SizedBox(width: 10), Text(tag, style: _guideText(15, weight: FontWeight.w700, color: TP.orange))],
           ]);
         }),
@@ -2016,31 +2016,31 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: _guideText(18, color: TP.text),
+              style: _guideText(20, color: TP.text),
             ),
           ),
         ]),
-        if (live) Padding(padding: const EdgeInsets.only(top: 9), child: _guideProgress(progress(p, now))),
+        if (live) Padding(padding: const EdgeInsets.only(top: 12), child: _guideProgress(progress(p, now))),
         if (!identical(nx, p))
           Padding(
-            padding: const EdgeInsets.only(top: 9),
+            padding: const EdgeInsets.only(top: 12),
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: 'NEXT  ', style: _guideText(18, weight: FontWeight.w700, color: TP.red)),
-                TextSpan(text: '${fmt(nx.start)} ${splitTag(nx.title).$1}', style: _guideText(18, color: const Color(0xFFEEF3FA))),
+                TextSpan(text: 'NEXT  ', style: _guideText(20, weight: FontWeight.w700, color: TP.red)),
+                TextSpan(text: '${fmt(nx.start)} ${splitTag(nx.title).$1}', style: _guideText(20, color: const Color(0xFFEEF3FA))),
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
           ),
         if (p.desc.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Flexible(
             child: Text(
               p.desc,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: _guideText(17, color: const Color(0xFF9FB4D3)),
+              style: _guideText(19, color: const Color(0xFF9FB4D3)),
             ),
           ),
         ],
@@ -2139,6 +2139,17 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     ),
                   ),
                 ),
+                // ruler ticks: a mark at the exact spot of each time, taller on the hour
+                for (var i = 0; i < winMin ~/ 30; i++)
+                  Positioned(
+                    left: kChW + i * 30 * pxPerMin - 1,
+                    bottom: 1,
+                    width: 2,
+                    height: win.add(Duration(minutes: 30 * i)).minute == 0 ? 11 : 6,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(color: Color(0x8CFFFFFF), borderRadius: BorderRadius.all(Radius.circular(1))),
+                    ),
+                  ),
                 for (var i = 0; i < winMin ~/ 30; i++)
                   Positioned(
                     left: kChW + i * 30 * pxPerMin,
