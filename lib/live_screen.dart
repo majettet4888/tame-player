@@ -2244,6 +2244,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     for (final p in app.epgFor(ch)) {
       if (!p.end.isAfter(win) || !p.start.isBefore(we)) continue;
       final f = identical(fp, p);
+      // a show cut down to a sliver at the edge of the time window is not drawn (it showed as a thin empty pill)
+      final va = p.start.isBefore(win) ? win : p.start, vb = p.end.isAfter(we) ? we : p.end;
+      if (!f && vb.difference(va).inSeconds / 60 * pxPerMin < 24 * guideScale) continue;
       final w = _cell(p, i, f, p.isLiveAt(now), we);
       if (f) {
         fcell = w;

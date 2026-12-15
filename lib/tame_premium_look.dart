@@ -286,9 +286,10 @@ class GlassTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(14);
-    final duration = MediaQuery.of(context).disableAnimations
+    // the highlight arrives quickly and leaves instantly, so fast scrolling never leaves white cells behind
+    final duration = MediaQuery.of(context).disableAnimations || !focused
         ? Duration.zero
-        : const Duration(milliseconds: 250);
+        : const Duration(milliseconds: 120);
     return AnimatedScale(
       scale: focused ? 1.045 : 1.0,
       duration: duration,
@@ -412,9 +413,7 @@ class GlassChannelCell extends StatelessWidget {
       enabled: false,
       filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
       child: AnimatedContainer(
-        duration: MediaQuery.of(context).disableAnimations
-            ? Duration.zero
-            : const Duration(milliseconds: 250),
+        duration: Duration.zero,
         color: Color(current ? 0x1FFFFFFF : 0x0DFFFFFF), // 16% / 7% white
         padding: const EdgeInsets.symmetric(horizontal: 14),
         child: child,
