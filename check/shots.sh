@@ -12,6 +12,8 @@ shot 1-start
 xdotool key Left; shot 2-left-no-catchup
 xdotool key Escape; sleep 1; xdotool key Up; sleep .4; xdotool key Left; sleep .4; xdotool key Left; shot 3-past-catchup
 xdotool key Down; shot 4-down-back-to-now
-xdotool key Up; sleep .4; xdotool key Left; sleep .4; xdotool key Left; shot 5-past-again; sleep 80; shot 6-idle-back-to-now
-xdotool key m; sleep 1; xdotool key Down Down Down; shot 7-menu-catchup; xdotool key Return; shot 8-catchup-group
+xdotool key Up; sleep .4; xdotool key Left; sleep .4; xdotool key Left; sleep .5; xdotool key Escape; shot 5-back-once-now
+xdotool key m; sleep 1; xdotool key Down; sleep .3; xdotool key Down; sleep .3; xdotool key Down; shot 6-browse-catchup
+xdotool key Down; sleep .3; xdotool key Down; shot 7-browse-premium; xdotool key Return; shot 8-premium-open
+xdotool keydown Return; sleep 1.2; xdotool keyup Return; shot 9-options
 pkill tame_player; sleep 1

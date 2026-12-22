@@ -35,16 +35,16 @@ Future<void> main() async {
     (Channel(id: 1232, num: 1232, name: 'Cartoons', catId: 'a', hue: 60),
       [p(0, 10, 'Short One'), p(10, 15, 'Tiny'), p(15, 30, 'Quarter Hour'), p(30, 45, 'Mister Rogers'), p(45, 110, 'Movie'), p(110, 150, 'Edge Show')]),
     (Channel(id: 233, num: 233, name: 'No Guide TV', catId: 'a', hue: 60), []),
-    (Channel(id: 234, num: 234, name: 'Last Channel', catId: 'a', hue: 60), [p(0, 300, 'A Very Long Movie Marathon')]),
+    (Channel(id: 234, num: 234, name: 'Premium Channel', catId: 'b', hue: 60), [p(0, 300, 'A Very Long Movie Marathon')]),
   ];
   app.accounts = [Account(name: 'Demo', server: 'http://127.0.0.1:8099', user: 'x', pass: 'x')];
   app.active = 0;
-  app.cats = const [ChannelGroup('a', 'Demo')];
+  app.cats = const [ChannelGroup('a', 'Demo'), ChannelGroup('b', 'Premium')];
   app.lastChannelId = 229;
   app.favs = {228, 229, 231, 234};
   app.channels = [for (final d in data) d.$1];
   app.byId = {for (final c in app.channels) c.id: c};
-  app.catCounts = {'a': data.length};
+  app.catCounts = {'a': data.length - 1, 'b': 1};
   for (final d in data) {
     if (d.$2.isNotEmpty) app.loadedEpg[d.$1.id] = d.$2;
   }
