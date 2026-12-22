@@ -3144,7 +3144,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                                     maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, c: i == idx ? TP.selText : TP.text)),
                               ),
                               const SizedBox(width: 10),
-                              Flexible(
+                              Expanded(
                                 flex: 2,
                                 child: Text(
                                   items[i].button || items[i].value.isEmpty ? items[i].value : '‹ ${items[i].value} ›',
