@@ -654,7 +654,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               _onInputChanged(title);
             }, button: true),
           ],
-          _SetItem(fav ? 'Remove from Favorites' : 'Add to Favorites', fav ? '♥' : '♡', (d) => _toggleFav(ch), button: true),
+          _SetItem(fav ? 'Remove from Favorites' : 'Add to Favorites', '', (d) => _toggleFav(ch), button: true),
           _SetItem('Rename this channel', app.renames.containsKey(ch.id) ? 'renamed' : '', (d) {
             setState(() => area = Area.guide);
             _openInput('rename', initial: app.nameOf(ch));
@@ -1601,7 +1601,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           progressBar(180, progress(p, now)),
                         ]),
                       ),
-                      if (app.favs.contains(ch.id)) const FavHeart(on: true, size: 16),
+                      if (app.favs.contains(ch.id)) const FavMark(size: 16),
                     ]),
                   );
                 }),
@@ -2012,7 +2012,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             const Icon(Icons.history_rounded, size: 22, color: TameText.secondary),
             Text(' Catch-up', style: _guideText(18, weight: FontWeight.w700, color: TameText.secondary)),
           ],
-          if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavHeart(on: true, size: 26)),
+          if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavMark(size: 26)),
           if (ch.id == playingId) ...[
             const SizedBox(width: 14),
             OnAirDot(size: 12, color: _guideLook.dot),
@@ -2259,7 +2259,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               top: 140,
               child: Text(
                 allCats[clampI(catIdx, 0, allCats.length - 1)].id == '__fav'
-                    ? 'No favorites yet. Hold OK on a channel (or press F) to add one ♥'
+                    ? 'No favorites yet. Hold OK on a channel (or press F) to add one'
                     : 'No channels in this group.',
                 textAlign: TextAlign.center,
                 style:gs(18, c: TP.dim2),
@@ -2334,7 +2334,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         padding: const EdgeInsets.fromLTRB(0, 4, 8, 4),
         child: GlassChannelCell(
           current: isCur,
-          child: Row(children: [
+          child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+          Row(children: [
           if (app.opt('nums', 'on') == 'on') ...[
             SizedBox(
               width: 8.6 * guideScale * math.max(3, '${ch.num}'.length),
@@ -2363,7 +2364,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               padding: const EdgeInsets.only(left: 6),
               child: Semantics(label: 'Current playback channel', child: OnAirDot(size: 10 * guideScale, color: _guideLook.dot)),
             ),
-          if (app.favs.contains(ch.id)) Padding(padding: const EdgeInsets.only(left: 6), child: FavHeart(on: true, size: 20 * guideScale)),
+          // keeps a long name out from under the corner mark
+          if (app.favs.contains(ch.id) && !ch.catchup && ch.id != playingId) SizedBox(width: 13 * guideScale),
+          ]),
+          // favorites: the tiny Tamé logo sits in the top corner, away from the name and the playing dot
+          if (app.favs.contains(ch.id)) Positioned(top: 4, right: -4, child: FavMark(size: 16 * guideScale)),
           ]),
         ),
       ),
@@ -2467,7 +2472,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           _onInputChanged(title);
         }),
       ],
-      (fav ? Icons.favorite_rounded : Icons.favorite_border_rounded, fav ? 'Favorited' : 'Favorite', fav ? kHeart : null, () {
+      (fav ? Icons.shield_rounded : Icons.shield_outlined, fav ? 'Favorited' : 'Favorite', fav ? const Color(0xFF3D8FE0) : null, () {
         _toggleFav(ch);
         setState(() {});
       }),
@@ -2836,7 +2841,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           const SizedBox(width: 26),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Text('${ch.num} · ${app.nameOf(ch)}${app.favs.contains(ch.id) ? '  ♥' : ''}', style: ts(19, c: const Color(0xFFB8C8D8))),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(
+                  child: Text('${ch.num} · ${app.nameOf(ch)}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(19, c: const Color(0xFFB8C8D8))),
+                ),
+                if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 8), child: FavMark(size: 18)),
+              ]),
               const SizedBox(height: 4),
               Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(34, w: FontWeight.w800)),
               const SizedBox(height: 6),
@@ -3335,9 +3346,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   ),
                 ),
                 child: icon == '♥'
-                    ? FavHeart(key: ValueKey(m), on: true, size: 24)
+                    ? FavMark(key: ValueKey(m), size: 24)
                     : icon == '♡'
-                        ? const Icon(Icons.favorite_border, size: 24, color: kHeart)
+                        ? const FavMark(size: 24, filled: false)
                         : Icon(
                             const {'★': Icons.alarm_rounded, '▶': Icons.play_arrow_rounded, '❚❚': Icons.pause_rounded, '●': Icons.fiber_manual_record_rounded}[icon] ??
                                 Icons.info_outline_rounded,
