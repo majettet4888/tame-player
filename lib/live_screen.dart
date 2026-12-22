@@ -38,19 +38,22 @@ int clampI(int v, int lo, int hi) => v < lo ? lo : (v > hi ? hi : v);
 class _SetItem {
   final String label, value;
   final void Function(int dir)? change;
+  final VoidCallback? open; // OK opens a list to pick from instead of stepping to the next value
   final bool button, header, note;
-  _SetItem(this.label, this.value, this.change, {this.button = false})
+  _SetItem(this.label, this.value, this.change, {this.button = false, this.open})
       : header = false,
         note = false;
   _SetItem.header(this.label)
       : value = '',
         change = null,
+        open = null,
         button = false,
         header = true,
         note = false;
   _SetItem.note(this.label)
       : value = '',
         change = null,
+        open = null,
         button = false,
         header = true,
         note = true;
@@ -591,7 +594,36 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return _SetItem(label, note.isEmpty ? v : '$v  ($note)', (d) {
       _cycle(key, def, opts.keys.toList(), d);
       if (engine) _applyPlayerProps();
+    },
+        // two choices just switch; more than two open a list
+        open: opts.length < 3
+            ? null
+            : () => _openPick(label, opts, () => app.opt(key, def), (k) {
+                  app.setOpt(key, k);
+                  if (engine) _applyPlayerProps();
+                }));
+  }
+
+  // a list of choices for one setting: OK picks the one you're on and stays here; BACK returns to the settings
+  String _pickTitle = '', _pickFrom = 'main';
+  int _pickBackIdx = 1;
+  Map<String, String> _pickOpts = const {};
+  String Function() _pickCur = () => '';
+  void Function(String) _pickSet = (_) {};
+
+  void _openPick(String title, Map<String, String> opts, String Function() cur, void Function(String) set) {
+    setState(() {
+      _pickTitle = title;
+      _pickOpts = opts;
+      _pickCur = cur;
+      _pickSet = set;
+      _pickFrom = setPage;
+      _pickBackIdx = setIdx;
+      setPage = 'pick';
+      final i = opts.keys.toList().indexOf(cur());
+      setIdx = i < 0 ? 0 : i;
     });
+    _scrollSettings();
   }
 
   String _trackName(dynamic t, int n) {
@@ -605,6 +637,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   List<_SetItem> _pageItems() {
     final ch = _optCh;
     switch (setPage) {
+      case 'pick':
+        return [
+          for (final e in _pickOpts.entries)
+            _SetItem(e.value, e.key == _pickCur() ? '✓' : '', (d) => _pickSet(e.key), button: true),
+        ];
       case 'show':
         {
           final p = _optProg;
@@ -796,14 +833,23 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           p.open(Media('asset:///assets/intro_$w.wav'));
           Future.delayed(const Duration(seconds: 4), p.dispose);
         }
-      }),
+      },
+          open: () => _openPick('Intro sound', const {'cinematic': 'Cinematic', 'streaming': 'Streaming', 'off': 'Off'},
+                  () => app.opt('introsound', 'cinematic'), (k) {
+                app.setOpt('introsound', k);
+                if (k == 'off') return;
+                final p = Player();
+                p.open(Media('asset:///assets/intro_$k.wav'));
+                Future.delayed(const Duration(seconds: 4), p.dispose);
+              })),
       _SetItem('Time format', app.use24 ? '24-hour' : '12-hour', (d) => app.setUse24(!app.use24)),
       _SetItem.header('Appearance'),
       _choice('Color theme', 'guideLook', 'cocoa', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
       _choice('TV color correction', 'tvcolor', _tvColorDef, const {'on': 'On (for TVs)', 'off': 'Off (true colors)'}),
-      _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3])),
+      _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3]),
+          open: () => _openPick('Focus effect', fxNames, () => app.fx, app.setFx)),
       _choice('Channel numbers', 'nums', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
       _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
       _choice('Times in guide boxes', 'celltimes', 'on', const {'on': 'Show', 'off': 'Hide'}),
@@ -1677,12 +1723,19 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           final s = items[clampI(setIdx, 0, items.length - 1)];
           if (s.header || s.change == null) return;
           if (s.button && a != 'ok') return;
+          if (a == 'ok' && s.open != null) return s.open!();
           s.change!(a == 'left' ? -1 : 1);
           setState(() {});
         }
       case 'back':
       case 'menu':
-        if (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders') {
+        if (setPage == 'pick') {
+          setState(() {
+            setPage = _pickFrom;
+            setIdx = _pickBackIdx;
+          });
+          _scrollSettings();
+        } else if (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders') {
           setState(() {
             setPage = 'main';
             setIdx = 1;
@@ -1783,7 +1836,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(9)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              KeyCap(k, edge: TameText.hint),
+              KeyCap(k),
               const SizedBox(width: 8),
               Text(label, style: ts(17, w: FontWeight.w700, c: Colors.white)),
             ]),
@@ -2309,13 +2362,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   List<Widget> _nowLineSegments(double nowX, int nRows) {
-    final total = rowH * nRows;
-    double gapTop = -1, gapBottom = -1;
+    final total = rowH * math.min(nRows, math.max(0, list.length - top)); // stop at the last channel
+    double gapTop = 0, gapBottom = 0;
+    var gap = false;
     if (area == Area.guide && row < list.length && row >= top && row < top + nRows) {
       final fp = app.progAt(list[row], cursor);
       final x0 = kChW + fp.start.difference(win).inSeconds / 60 * pxPerMin;
       final x1 = kChW + fp.end.difference(win).inSeconds / 60 * pxPerMin;
       if (nowX >= x0 - 4 && nowX <= x1 + 4) {
+        gap = true;
         gapTop = (row - top) * rowH - 4;
         gapBottom = (row - top + 1) * rowH + 4;
       }
@@ -2327,7 +2382,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           height: (y1 - y0).clamp(0, total).toDouble(),
           child: IgnorePointer(child: dot ? NowLine(accent: _guideLook.accent) : ColoredBox(color: _guideLook.accent.withValues(alpha: .55))),
         );
-    if (gapTop < 0) return [seg(0, total, dot: true)];
+    if (!gap) return [seg(0, total, dot: true)];
     return [
       if (gapTop > 0) seg(0, gapTop, dot: true),
       if (gapBottom < total) seg(gapBottom, total),
@@ -2682,17 +2737,17 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Kbd('◀', 'Groups', labelColor: TameText.hint, edge: TameText.hint),
+              Kbd('◀', 'Groups', labelColor: TameText.hint),
               SizedBox(width: 30),
-              Kbd('▲▼', 'Channels', labelColor: TameText.hint, edge: TameText.hint),
+              Kbd('▲▼', 'Channels', labelColor: TameText.hint),
               SizedBox(width: 30),
-              Kbd('▶', 'Later shows', labelColor: TameText.hint, edge: TameText.hint),
+              Kbd('▶', 'Later shows', labelColor: TameText.hint),
               SizedBox(width: 30),
-              Kbd('OK', 'Watch / Full screen', labelColor: TameText.hint, edge: TameText.hint),
+              Kbd('OK', 'Watch / Full screen', labelColor: TameText.hint),
               SizedBox(width: 30),
-              Kbd('Hold OK', 'Options', labelColor: TameText.hint, edge: TameText.hint),
+              Kbd('Hold OK', 'Options', labelColor: TameText.hint),
               SizedBox(width: 30),
-              Kbd('BACK', 'Exit', labelColor: TameText.hint, edge: TameText.hint),
+              Kbd('BACK', 'Exit', labelColor: TameText.hint),
             ]),
           ),
         ),
@@ -2709,24 +2764,24 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Kbd('◀', 'Groups', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('◀', 'Groups', labelColor: TameText.hint),
           SizedBox(width: 26),
-          Kbd('▲▼', 'Channels', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('▲▼', 'Channels', labelColor: TameText.hint),
           SizedBox(width: 26),
-          Kbd('▶', 'Later shows', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('▶', 'Later shows', labelColor: TameText.hint),
           SizedBox(width: 26),
-          Kbd('OK', 'Watch / Full screen', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('OK', 'Watch / Full screen', labelColor: TameText.hint),
           SizedBox(width: 26),
-          Kbd('♥', 'Favorite (F)', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('♥', 'Favorite (F)', labelColor: TameText.hint),
           SizedBox(width: 26),
-          Kbd('☰', 'Menu (M)', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('☰', 'Menu (M)', labelColor: TameText.hint),
           SizedBox(width: 26),
-          Kbd('S', 'Search', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('S', 'Search', labelColor: TameText.hint),
           SizedBox(width: 26),
-          Kbd('Hold OK', 'Options', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('Hold OK', 'Options', labelColor: TameText.hint),
           SizedBox(width: 26),
           SizedBox(width: 26),
-          Kbd('BACK', 'Exit', labelColor: TameText.hint, edge: TameText.hint),
+          Kbd('BACK', 'Exit', labelColor: TameText.hint),
         ]),
         ),
       ),
@@ -3043,7 +3098,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 Padding(
                   padding: const EdgeInsets.fromLTRB(30, 0, 30, 10),
                   child: Text(
-                    const {
+                    {
+                          'pick': _pickTitle,
                           'groups': 'Settings › Groups',
                           'hiddench': 'Settings › Hidden channels',
                           'locks': 'Settings › Locked groups',
@@ -3108,7 +3164,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   child: Text(
                     (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders')
                         ? 'OK to change · BACK to go back'
-                        : '▲▼ move · ◀ ▶ or OK to change · BACK to close',
+                        : setPage == 'pick'
+                            ? 'OK to pick · BACK to go back'
+                            : 'OK to change · BACK to close',
                     style: ts(14, c: const Color(0xFFA5B6C8)),
                   ),
                 ),
@@ -3243,13 +3301,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 ),
                 child: Wrap(spacing: 18, runSpacing: 8, children: _inputMode == 'search'
                     ? [
-                        if (!_noKbd) const Kbd('Type', 'Search', edge: TameText.hint),
-                        if (_noKbd) const Kbd('▲', 'Type a search', edge: TameText.hint),
-                        const Kbd('▲▼', 'Pick', edge: TameText.hint),
-                        const Kbd('OK', 'Go', edge: TameText.hint),
-                        const Kbd('BACK', 'Close', edge: TameText.hint),
+                        if (!_noKbd) const Kbd('Type', 'Search'),
+                        if (_noKbd) const Kbd('▲', 'Type a search'),
+                        const Kbd('▲▼', 'Pick'),
+                        const Kbd('OK', 'Go'),
+                        const Kbd('BACK', 'Close'),
                       ]
-                    : const [Kbd('OK', 'Save', edge: TameText.hint), Kbd('BACK', 'Cancel', edge: TameText.hint)]),
+                    : const [Kbd('OK', 'Save'), Kbd('BACK', 'Cancel')]),
               ),
             ]),
           ),
