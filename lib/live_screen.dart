@@ -1745,9 +1745,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: const Color(0x225C9DFF), borderRadius: BorderRadius.circular(9)),
+            decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(9)),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              KeyCap(k),
+              KeyCap(k, edge: TameText.hint),
               const SizedBox(width: 8),
               Text(label, style: ts(17, w: FontWeight.w700, c: Colors.white)),
             ]),
@@ -1924,7 +1924,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   // side panels use the chosen color theme instead of the old bright blue
   LinearGradient get _panelGrad {
     final g = _guideLook.background as LinearGradient;
-    return LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: g.colors, stops: g.stops);
+    // a hair off straight down: perfectly vertical fades can break into a hard band on newer graphics drivers
+    return LinearGradient(begin: const Alignment(-0.02, -1), end: const Alignment(0.02, 1), colors: g.colors, stops: g.stops);
   }
 
   /// A solid color from the chosen theme, lightened a little (0 = the theme's own base color).
@@ -2283,7 +2284,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           top: _timelineHeight - 1 + y0,
           width: 2,
           height: (y1 - y0).clamp(0, total).toDouble(),
-          child: IgnorePointer(child: dot ? NowLine(accent: _guideLook.accent) : ColoredBox(color: _guideLook.accent)),
+          child: IgnorePointer(child: dot ? NowLine(accent: _guideLook.accent) : ColoredBox(color: _guideLook.accent.withValues(alpha: .55))),
         );
     if (gapTop < 0) return [seg(0, total, dot: true)];
     return [
@@ -3117,7 +3118,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: TP.orange, width: 2),
+                      borderSide: BorderSide(color: _guideLook.tag, width: 2),
                     ),
                   ),
                 ),
@@ -3169,19 +3170,19 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0x330A1838),
+                  color: const Color(0x14FFFFFF),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: const Color(0x596EA5FF)),
+                  border: Border.all(color: const Color(0x33FFFFFF)),
                 ),
                 child: Wrap(spacing: 18, runSpacing: 8, children: _inputMode == 'search'
                     ? [
-                        if (!_noKbd) const Kbd('Type', 'Search'),
-                        if (_noKbd) const Kbd('▲', 'Type a search'),
-                        const Kbd('▲▼', 'Pick'),
-                        const Kbd('OK', 'Go'),
-                        const Kbd('BACK', 'Close'),
+                        if (!_noKbd) const Kbd('Type', 'Search', edge: TameText.hint),
+                        if (_noKbd) const Kbd('▲', 'Type a search', edge: TameText.hint),
+                        const Kbd('▲▼', 'Pick', edge: TameText.hint),
+                        const Kbd('OK', 'Go', edge: TameText.hint),
+                        const Kbd('BACK', 'Close', edge: TameText.hint),
                       ]
-                    : const [Kbd('OK', 'Save'), Kbd('BACK', 'Cancel')]),
+                    : const [Kbd('OK', 'Save', edge: TameText.hint), Kbd('BACK', 'Cancel', edge: TameText.hint)]),
               ),
             ]),
           ),
