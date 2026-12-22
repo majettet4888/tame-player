@@ -309,37 +309,3 @@ class KeyCap extends StatelessWidget {
     );
   }
 }
-
-/// Little bouncing sound bars shown next to "Playing".
-class PlayingBars extends StatefulWidget {
-  final Color color;
-  const PlayingBars({super.key, this.color = TP.softBlue});
-  @override
-  State<PlayingBars> createState() => _PlayingBarsState();
-}
-
-class _PlayingBarsState extends State<PlayingBars> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) => SizedBox(
-          width: 16,
-          height: 18,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            for (final ph in const [0.0, 0.4, 0.7])
-              Container(
-                width: 3.5,
-                height: 4 + 14 * (0.5 + 0.5 * math.sin((_c.value + ph) * 2 * math.pi)),
-                decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(1.5)),
-              ),
-          ]),
-        ),
-      );
-}

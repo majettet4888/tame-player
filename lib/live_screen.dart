@@ -2788,8 +2788,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           // "Now playing" in soft gold over a dark fade, channel and show in white under it (no boxes)
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
-              PlayingBars(color: _guideLook.accent),
-              const SizedBox(width: 8),
+              // still speaker: a line through it when the app's sound is off
+              StreamBuilder<double>(
+                stream: player.stream.volume,
+                initialData: player.state.volume,
+                builder: (context, v) => Icon((v.data ?? 100) <= 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                    size: 18, color: _guideLook.accent),
+              ),
+              const SizedBox(width: 6),
               Text('Now playing', style: ts(14, w: FontWeight.w500, c: _guideLook.accent)),
             ]),
             const SizedBox(height: 4),
