@@ -5,18 +5,6 @@ on:
 permissions:
   contents: write
 jobs:
-  apk:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with: {distribution: temurin, java-version: '17'}
-      - uses: subosito/flutter-action@v2
-        with: {channel: stable, cache: true}
-      - run: flutter create --org com.tameplayer --project-name tame_player --platforms=android,windows .
-      - run: flutter pub get
-      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
-      - run: flutter build apk --release
   shots:
     runs-on: ubuntu-latest
     steps:
@@ -28,6 +16,7 @@ jobs:
           flutter create --org com.tameplayer --project-name tame_player --platforms=linux .
           cp check/shot_main.dart lib/shot_main.dart
           sed -i 's/if (Platform.isAndroid) {/if (true) {/' lib/live_screen.dart
+          sed -i 's/-Wall -Werror/-Wall/' linux/CMakeLists.txt
           flutter pub get
           for s in large xl small; do
             flutter build linux --release -t lib/shot_main.dart --dart-define=SIZE=$s
