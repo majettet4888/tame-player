@@ -21,6 +21,13 @@ class TameLook {
 
   // The six picks from the color demo (exact demo colors). On TVs, tvCorrected() is applied so the
   // screen shows these colors instead of brightening them into electric blue.
+  static const sapphire = TameLook(
+    'Sapphire',
+    Color(0xFF0A1D3A),
+    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF1A447A), Color(0xFF12315A), Color(0xFF0A1D3A), Color(0xFF07152B)], stops: [0, 0.3, 0.68, 1]),
+    Color(0xFFF2C14E),
+  );
+
   static const slateNavy = TameLook(
     'Slate navy',
     Color(0xFF111D30),
@@ -107,6 +114,7 @@ class TameLook {
   );
 
   static const byId = {
+    'sapphire': sapphire,
     'slate': slateNavy,
     'dusk': duskBlue,
     'denim': denim,
@@ -152,6 +160,11 @@ class TameText {
   static const tertiary = Color(
     0x99FFFFFF,
   ); // 60% white: channel numbers, hints
+  static const gold = Color(0xFFF2C14E); // channel number: header and the row you're on
+  static const time = Color(0xFFA9BDD6); // start and end times, quieter than the title
+  static const soft = Color(0xE0FFFFFF); // a touch dimmer than white: NEXT
+  static const hint = Color(0xB3FFFFFF); // button hints at the bottom
+  static const live = Color(0xFFE0222A); // the LIVE badge
   static const onSelected = Color(
     0xFF0B1020,
   ); // text on the white selected tile
@@ -270,6 +283,7 @@ class GlassTile extends StatelessWidget {
   final Widget? leading;
   final double textScale;
   final bool compact;
+  final double lift;
 
   const GlassTile({
     super.key,
@@ -281,6 +295,7 @@ class GlassTile extends StatelessWidget {
     this.leading,
     this.textScale = 1,
     this.compact = false,
+    this.lift = 1.045,
   });
 
   @override
@@ -291,7 +306,7 @@ class GlassTile extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 120);
     return AnimatedScale(
-      scale: focused ? 1.045 : 1.0,
+      scale: focused ? lift : 1.0,
       duration: duration,
       curve: Curves.easeOutCubic,
       child: AnimatedContainer(
@@ -328,6 +343,7 @@ class GlassTile extends StatelessWidget {
               foregroundDecoration: !focused
                   ? BoxDecoration(
                       borderRadius: radius,
+                      border: outlined ? null : Border.all(color: const Color(0x1FFFFFFF)),
                       gradient: const LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
@@ -361,7 +377,7 @@ class GlassTile extends StatelessWidget {
                           style: TextStyle(
                             fontFamily: 'Inter',
                             fontSize: (compact ? 11 : 14) * textScale,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w700,
                             color: focused
                                 ? TameText.onSelected
                                 : TameText.primary,
@@ -372,17 +388,17 @@ class GlassTile extends StatelessWidget {
                   ),
                   if (times != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 2),
+                      padding: const EdgeInsets.only(top: 5),
                       child: Text(
                         times!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 11 * textScale,
+                          fontSize: 10.5 * textScale,
                           color: focused
                               ? TameText.onSelectedSub
-                              : TameText.secondary,
+                              : TameText.time,
                         ),
                       ),
                     ),
@@ -415,7 +431,7 @@ class GlassChannelCell extends StatelessWidget {
       child: AnimatedContainer(
         duration: Duration.zero,
         color: Color(current ? 0x1FFFFFFF : 0x0DFFFFFF), // 16% / 7% white
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
         child: child,
       ),
     ),

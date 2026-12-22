@@ -106,10 +106,11 @@ class StripesPainter extends CustomPainter {
 class Kbd extends StatelessWidget {
   final String k, label;
   final Color labelColor;
-  const Kbd(this.k, this.label, {super.key, this.labelColor = const Color(0xFFDCE6F4)});
+  final Color edge;
+  const Kbd(this.k, this.label, {super.key, this.labelColor = const Color(0xFFDCE6F4), this.edge = TP.glow});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        KeyCap(k),
+        KeyCap(k, edge: edge),
         const SizedBox(width: 7),
         Text(label, style: ts(16, c: labelColor)),
       ]);
@@ -284,7 +285,8 @@ VideoControllerConfiguration videoConfig(AppState app) {
 /// A remote button drawn as a thin glowing-blue outline with a white arrow or label inside.
 class KeyCap extends StatelessWidget {
   final String k;
-  const KeyCap(this.k, {super.key});
+  final Color edge;
+  const KeyCap(this.k, {super.key, this.edge = TP.glow});
   @override
   Widget build(BuildContext context) {
     const icons = {
@@ -302,7 +304,7 @@ class KeyCap extends StatelessWidget {
       constraints: const BoxConstraints(minWidth: 30),
       padding: EdgeInsets.symmetric(horizontal: ic == null ? 7 : 2),
       alignment: Alignment.center,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: TP.glow, width: 1.5)),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: edge, width: 1.5)),
       child: ic != null ? Icon(ic, size: 22, color: Colors.white) : Text(k, style: ts(13, w: FontWeight.w800, c: Colors.white)),
     );
   }

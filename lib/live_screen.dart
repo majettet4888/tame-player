@@ -21,7 +21,7 @@ import 'xtream.dart';
 
 enum Area { guide, menu, full, settings, dialog, input, side }
 
-const double kChW = 310;
+const double kChW = 276;
 const double _guideInset = 40;
 const double _guideHeroHeight = 278;
 const double _timelineHeight = 38;
@@ -102,15 +102,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   bool get roomy => true;
   // roomy: taller rows and wider half hours (about 2 hours across instead of 2½)
   double get rowH => roomy
-      ? (const {'xl': 76.0, 'large': 70.0, 'medium': 66.0}[app.opt('guidesize', _defSize)] ?? 62.0)
+      ? (const {'xl': 90.0, 'large': 88.0, 'medium': 82.0}[app.opt('guidesize', _defSize)] ?? 72.0)
       : (const {'xl': 64.0, 'large': 59.0}[app.opt('guidesize', _defSize)] ?? 58.0);
-  double get _guideWidth => sw - 2 * _guideInset;
-  double get pxPerMin => roomy ? (_guideWidth - kChW) / 125 : 980 / 150;
+  double get _guideWidth => sw - _guideInset; // the grid runs off the right edge of the screen
+  double get pxPerMin => roomy ? (_guideWidth - kChW) / 120 : 980 / 150;
   static final String _defSize = Platform.isAndroid ? 'large' : 'small';
   double get _guideTop =>
       _guideHeroHeight + math.max(0.0, sh - _guideHeroHeight - _timelineHeight - _guideFooterHeight - rows * rowH - 4);
   int get rows => clampI(((sh - _guideHeroHeight - _timelineHeight - _guideFooterHeight) / rowH).floor(), 3, 30);
-  int get winMin => ((_guideWidth - kChW) / pxPerMin).floor();
+  int get winMin => ((_guideWidth - kChW) / pxPerMin + 0.001).floor();
   String _catId = '__all';
   Area _panelFrom = Area.guide;
   Channel? _optCh;
@@ -332,6 +332,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   String dur(Duration d) {
     final m = d.inMinutes, h = m ~/ 60;
     return h > 0 ? '${h}h ${m % 60}m' : '${m}m';
+  }
+
+  /// "9:30 – 10:00 AM": AM/PM is written once when both times share it.
+  String fmtRange(DateTime a, DateTime b) {
+    final s = fmt(a), e = fmt(b);
+    final same = !app.use24 && (a.hour < 12) == (b.hour < 12);
+    return '${same ? s.substring(0, s.length - 3) : s} – $e';
   }
 
   int minsLeft(Program p, DateTime now) {
@@ -777,7 +784,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       }),
       _SetItem('Time format', app.use24 ? '24-hour' : '12-hour', (d) => app.setUse24(!app.use24)),
       _SetItem.header('Appearance'),
-      _choice('Color theme', 'guideTheme', 'slate', {
+      _choice('Color theme', 'guideLook', 'sapphire', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
       _choice('TV color correction', 'tvcolor', 'on', const {'on': 'On (match the demo)', 'off': 'Off'}),
@@ -1919,7 +1926,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   TameLook get _guideLook =>
-      (TameLook.byId[app.opt('guideTheme', 'slate')] ?? TameLook.slateNavy).tvCorrected(app.opt('tvcolor', 'on') == 'on' ? 1 : 0);
+      (TameLook.byId[app.opt('guideLook', 'sapphire')] ?? TameLook.sapphire).tvCorrected(app.opt('tvcolor', 'on') == 'on' ? 1 : 0);
 
   TextStyle _guideText(double size, {
     FontWeight weight = FontWeight.w400,
@@ -1978,10 +1985,16 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       height: _guideHeroHeight - 44,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          // channel line: plain grey text, no box
+          // channel line: big gold number, the channel's logo, then its name
+          Text('${ch.num}', maxLines: 1, style: _guideText(32, weight: FontWeight.w700, color: TameText.gold)),
+          const SizedBox(width: 13),
+          if (app.opt('logos', 'on') == 'on' && (ch.icon ?? '').trim().isNotEmpty) ...[
+            ChannelBadge(key: ValueKey(ch.id), ch: ch),
+            const SizedBox(width: 13),
+          ],
           Flexible(
-              child: Text('${ch.num}  ·  ${app.nameOf(ch)}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(23, weight: FontWeight.w600, color: const Color(0xFFBFD4F5)))),
+              child: Text(app.nameOf(ch),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(21, weight: FontWeight.w600))),
           if (ch.catchup) ...[
             const SizedBox(width: 12),
             const Icon(Icons.history_rounded, size: 22, color: TameText.secondary),
@@ -2000,7 +2013,22 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           final (t0, tag) = splitTag(p.title);
           final title = t0;
           return Row(children: [
-            Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: _guideText(47, weight: FontWeight.w700).copyWith(height: 1.08))),
+            Flexible(
+              child: LayoutBuilder(builder: (context, box) {
+                // one line when it fits; a long title gets a little smaller and wraps to two lines
+                final big = _guideText(34, weight: FontWeight.w700).copyWith(height: 1.08);
+                final painter = TextPainter(
+                  text: TextSpan(text: title, style: big),
+                  maxLines: 1,
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout(maxWidth: box.maxWidth);
+                final long = painter.didExceedMaxLines;
+                painter.dispose();
+                return Text(title,
+                    maxLines: long ? 2 : 1, overflow: TextOverflow.ellipsis, style: long ? big.copyWith(fontSize: 27) : big);
+              }),
+            ),
             if (tag != null) ...[const SizedBox(width: 10), Text(tag, style: _guideText(15, weight: FontWeight.w700, color: TP.orange))],
           ]);
         }),
@@ -2011,7 +2039,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           Flexible(
             child: Text.rich(
               TextSpan(
-                text: '${fmt(p.start)} – ${fmt(p.end)}',
+                text: fmtRange(p.start, p.end),
                 children: [TextSpan(text: '  ·  $meta', style: const TextStyle(color: TameText.secondary))],
               ),
               maxLines: 1,
@@ -2026,7 +2054,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             padding: const EdgeInsets.only(top: 12),
             child: Text.rich(
               TextSpan(children: [
-                TextSpan(text: 'NEXT  ', style: _guideText(20, weight: FontWeight.w700, color: TP.red)),
+                TextSpan(text: 'NEXT  ', style: _guideText(20, weight: FontWeight.w700, color: TameText.soft)),
                 TextSpan(text: '${fmt(nx.start)} ${splitTag(nx.title).$1}', style: _guideText(20, color: const Color(0xFFEEF3FA))),
               ]),
               maxLines: 1,
@@ -2051,7 +2079,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _liveBadge() => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(
-          color: TP.red,
+          color: TameText.live,
           borderRadius: BorderRadius.circular(6),
         ),
         child: Text('LIVE', style: _guideText(14, weight: FontWeight.w600, color: Colors.white)),
@@ -2267,7 +2295,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       final f = identical(fp, p);
       // a show cut down to a sliver at the edge of the time window is not drawn (it showed as a thin empty pill)
       final va = p.start.isBefore(win) ? win : p.start, vb = p.end.isAfter(we) ? we : p.end;
-      if (!f && vb.difference(va).inSeconds / 60 * pxPerMin < 24 * guideScale) continue;
+      final seen = vb.difference(va).inSeconds / 60 * pxPerMin;
+      // the same goes for a tiny gap in the guide data, which would have nothing to say
+      if (!f && seen < (p.placeholder ? 62 : 24) * guideScale) continue;
       final w = _cell(p, i, f, p.isLiveAt(now), we);
       if (f) {
         fcell = w;
@@ -2295,15 +2325,20 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           child: Row(children: [
           if (app.opt('nums', 'on') == 'on') ...[
             SizedBox(
-              width: 40 * guideScale + (ch.num >= 1000 ? 12 : 0),
-              child: Text('${ch.num}', maxLines: 1, softWrap: false, textAlign: TextAlign.right, style: _guideText(13 * guideScale, color: TameText.tertiary)),
+              width: 8.6 * guideScale * math.max(3, '${ch.num}'.length),
+              // the number turns gold on the row you're on; the name stays white
+              child: Text('${ch.num}',
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.right,
+                  style: _guideText(13 * guideScale, weight: FontWeight.w600, color: isCur ? TameText.gold : TameText.time)),
             ),
             const SizedBox(width: 10),
           ] else
             const SizedBox(width: 10),
           // channels without a real logo get no letter box; the name uses the room instead
           if (app.opt('logos', 'on') == 'on' && (ch.icon ?? '').trim().isNotEmpty) ...[
-            ChannelBadge(ch: ch),
+            ChannelBadge(ch: ch, w: 44, h: 32),
             const SizedBox(width: 10),
           ],
           Expanded(
@@ -2325,17 +2360,20 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   Widget _cell(Program p, int r, bool f, bool isNow, DateTime we) {
     final a = p.start.isBefore(win) ? win : p.start;
-    final b = p.end.isAfter(we) ? we : p.end;
+    // a show that goes past the window runs off the edge of the screen instead of ending in a squeezed tile
+    final cut = p.end.isAfter(we);
+    final edge = we.add(const Duration(minutes: 8));
+    final b = p.end.isAfter(edge) ? edge : p.end;
     final x = a.difference(win).inSeconds / 60 * pxPerMin;
     final w = b.difference(a).inSeconds / 60 * pxPerMin;
     final focus = f && area == Area.guide;
     final gap = (w * 0.15).clamp(0.0, 8.0).toDouble();
-    final compact = w - gap < 62 * guideScale;
+    final compact = !cut && w - gap < 62 * guideScale;
     final showTime = app.opt('celltimes', 'on') == 'on' && w > 25 * pxPerMin && !compact && !p.placeholder;
     final duration = p.end.difference(p.start);
     final (title, _) = splitTag(p.title);
     final label = compact
-        ? (p.placeholder || duration.inMinutes == 0 || w - gap < 28 * guideScale ? '' : dur(duration))
+        ? (p.placeholder ? '' : (w - gap < 40 * guideScale && duration.inMinutes > 0 ? dur(duration) : title))
         : '${p.start.isBefore(win) ? '‹ ' : ''}$title';
     return Positioned(
       key: ValueKey(p),
@@ -2357,7 +2395,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             focused: focus,
             outlined: f && !focus,
             title: label,
-            times: showTime ? '${fmt(p.start)} – ${fmt(p.end)}' : null,
+            times: showTime ? fmtRange(p.start, p.end) : null,
+            lift: 1 + math.min(0.045, 10 / w), // same small lift on short and long shows
             onNow: isNow,
             compact: compact,
             textScale: guideScale,
@@ -2583,17 +2622,17 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Kbd('◀', 'Groups', labelColor: TameText.tertiary),
+              Kbd('◀', 'Groups', labelColor: TameText.hint, edge: TameText.hint),
               SizedBox(width: 30),
-              Kbd('▲▼', 'Channels', labelColor: TameText.tertiary),
+              Kbd('▲▼', 'Channels', labelColor: TameText.hint, edge: TameText.hint),
               SizedBox(width: 30),
-              Kbd('▶', 'Later shows', labelColor: TameText.tertiary),
+              Kbd('▶', 'Later shows', labelColor: TameText.hint, edge: TameText.hint),
               SizedBox(width: 30),
-              Kbd('OK', 'Watch / Full screen', labelColor: TameText.tertiary),
+              Kbd('OK', 'Watch / Full screen', labelColor: TameText.hint, edge: TameText.hint),
               SizedBox(width: 30),
-              Kbd('Hold OK', 'Options', labelColor: TameText.tertiary),
+              Kbd('Hold OK', 'Options', labelColor: TameText.hint, edge: TameText.hint),
               SizedBox(width: 30),
-              Kbd('BACK', 'Exit', labelColor: TameText.tertiary),
+              Kbd('BACK', 'Exit', labelColor: TameText.hint, edge: TameText.hint),
             ]),
           ),
         ),
@@ -2610,24 +2649,24 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Kbd('◀', 'Groups', labelColor: TameText.tertiary),
+          Kbd('◀', 'Groups', labelColor: TameText.hint, edge: TameText.hint),
           SizedBox(width: 26),
-          Kbd('▲▼', 'Channels', labelColor: TameText.tertiary),
+          Kbd('▲▼', 'Channels', labelColor: TameText.hint, edge: TameText.hint),
           SizedBox(width: 26),
-          Kbd('▶', 'Later shows', labelColor: TameText.tertiary),
+          Kbd('▶', 'Later shows', labelColor: TameText.hint, edge: TameText.hint),
           SizedBox(width: 26),
-          Kbd('OK', 'Watch / Full screen', labelColor: TameText.tertiary),
+          Kbd('OK', 'Watch / Full screen', labelColor: TameText.hint, edge: TameText.hint),
           SizedBox(width: 26),
-          Kbd('♥', 'Favorite (F)', labelColor: TameText.tertiary),
+          Kbd('♥', 'Favorite (F)', labelColor: TameText.hint, edge: TameText.hint),
           SizedBox(width: 26),
-          Kbd('☰', 'Menu (M)', labelColor: TameText.tertiary),
+          Kbd('☰', 'Menu (M)', labelColor: TameText.hint, edge: TameText.hint),
           SizedBox(width: 26),
-          Kbd('S', 'Search', labelColor: TameText.tertiary),
+          Kbd('S', 'Search', labelColor: TameText.hint, edge: TameText.hint),
           SizedBox(width: 26),
-          Kbd('Hold OK', 'Options', labelColor: TameText.tertiary),
+          Kbd('Hold OK', 'Options', labelColor: TameText.hint, edge: TameText.hint),
           SizedBox(width: 26),
           SizedBox(width: 26),
-          Kbd('BACK', 'Exit', labelColor: TameText.tertiary),
+          Kbd('BACK', 'Exit', labelColor: TameText.hint, edge: TameText.hint),
         ]),
         ),
       ),
