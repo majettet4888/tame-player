@@ -85,24 +85,10 @@ class TameLook {
     Color(0xFFE08A2C),
   );
 
-  static const denim = TameLook(
-    'Denim',
-    Color(0xFF2C4468),
-    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3A5680), Color(0xFF2C4468), Color(0xFF1F3250)], stops: [0, 0.55, 1]),
-    Color(0xFFE08A2C),
-  );
-
   static const stormIndigo = TameLook(
     'Storm indigo',
     Color(0xFF2A2F52),
     LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF363C62), Color(0xFF2A2F52), Color(0xFF1E2240)], stops: [0, 0.55, 1]),
-    Color(0xFFE08A2C),
-  );
-
-  static const espresso = TameLook(
-    'Espresso',
-    Color(0xFF2E211B),
-    LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF3E2C24), Color(0xFF2E211B), Color(0xFF201712)], stops: [0, 0.55, 1]),
     Color(0xFFE08A2C),
   );
 
@@ -128,20 +114,6 @@ class TameLook {
     Color(0xFFFF9F6B),
   );
 
-  static const burgundyWine = TameLook(
-    'Burgundy wine',
-    Color(0xFF2A0714),
-    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF3D0B1D), Color(0xFF2A0714), Color(0xFF1C040D)], stops: [0, 0.6, 1]),
-    Color(0xFFE9B65A),
-  );
-
-  static const tealCopper = TameLook(
-    'Deep teal & copper',
-    Color(0xFF03282F),
-    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF053A45), Color(0xFF03282F), Color(0xFF021B20)], stops: [0, 0.6, 1]),
-    Color(0xFFE58B4A),
-  );
-
   static const twilight = TameLook(
     'Twilight',
     Color(0xFF1E1F55),
@@ -161,14 +133,10 @@ class TameLook {
     'sapphire': sapphire,
     'slate': slateNavy,
     'dusk': duskBlue,
-    'denim': denim,
     'storm': stormIndigo,
-    'espresso': espresso,
     'bronze': bronze,
     'sapgold': sapphireGold,
     'sapviolet': sapphireViolet,
-    'wine': burgundyWine,
-    'teal': tealCopper,
     'twilight': twilight,
     'royalnight': royalNight,
   };
