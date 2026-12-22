@@ -1,81 +1,39 @@
-name: Build Tame Player
-
+name: Check guide look
 on:
   push:
-    branches: [main]
-  workflow_dispatch:
-
+    branches: [guide-check]
 permissions:
   contents: write
-
 jobs:
-  android:
-    name: Android (Onn, Shield, phones)
+  apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+        with: {distribution: temurin, java-version: '17'}
       - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      # Fills in the standard Flutter project files we don't keep in the repo (it never overwrites ours)
+        with: {channel: stable, cache: true}
       - run: flutter create --org com.tameplayer --project-name tame_player --platforms=android,windows .
       - run: flutter pub get
-      # Sign every build with the same permanent key so new versions install over old ones
-      - name: Use the permanent signing key
-        env:
-          KEY: ${{ secrets.ANDROID_KEYSTORE_B64 }}
-        run: |
-          if [ -n "$KEY" ]; then mkdir -p ~/.android && echo "$KEY" | base64 -d > ~/.android/debug.keystore && echo "permanent key in use"; else echo "no permanent key yet"; fi
-      - run: flutter build apk --release --dart-define=BUILD=${{ github.run_number }}
-      - run: cp build/app/outputs/flutter-apk/app-release.apk TamePlayer.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TamePlayer-Android
-          path: TamePlayer.apk
-
-  windows:
-    name: Windows laptop
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install unzip for Flutter setup
-        shell: powershell
-        run: choco install unzip --yes --no-progress
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - run: flutter create --org com.tameplayer --project-name tame_player --platforms=android,windows .
-      - run: flutter pub get
-      - run: flutter build windows --release --dart-define=BUILD=${{ github.run_number }}
-      - name: Zip the app
-        shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath TamePlayer-Windows.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: TamePlayer-Windows
-          path: TamePlayer-Windows.zip
-
-  release:
-    name: Publish download
-    needs: [android, windows]
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings lib
+      - run: flutter build apk --release
+  shots:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: Tame Player (build ${{ github.run_number }})
-          body: |
-            Windows: download TamePlayer-Windows.zip, unzip it, and open tame_player.exe.
-            Android / Google TV: install TamePlayer.apk.
-          files: |
-            TamePlayer.apk
-            TamePlayer-Windows.zip
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, cache: true}
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev libmpv-dev mpv libsecret-1-dev xvfb xdotool imagemagick libgl1-mesa-dri openbox
+      - run: |
+          flutter create --org com.tameplayer --project-name tame_player --platforms=linux .
+          cp check/shot_main.dart lib/shot_main.dart
+          sed -i 's/if (Platform.isAndroid) {/if (true) {/' lib/live_screen.dart
+          flutter pub get
+          for s in large xl small; do
+            flutter build linux --release -t lib/shot_main.dart --dart-define=SIZE=$s
+            xvfb-run -a -s "-screen 0 1920x1080x24" bash -c "openbox & sleep 1; bash check/shots.sh $s"
+          done
+      - if: always()
+        run: |
+          mkdir -p /tmp/shots; git config user.name check; git config user.email check@users.noreply.github.com
+          git checkout --orphan guide-shots && git rm -rfq --cached . && cp -r /tmp/shots ./shots_out && git add -f shots_out && git commit -qm shots && git push -f origin guide-shots
