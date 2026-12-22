@@ -20,6 +20,7 @@ jobs:
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings lib
           printf 'pcm.!default pulse\nctl.!default pulse\n' > ~/.asoundrc
+          mkdir -p ~/.config/openbox; printf '<?xml version="1.0"?><openbox_config xmlns="http://openbox.org/3.4/rc"><applications><application class="*"><decor>no</decor></application></applications></openbox_config>' > ~/.config/openbox/rc.xml
           pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=n; pactl set-default-sink n
           for s in large xl small; do
             flutter build linux --release -t lib/shot_main.dart --dart-define=SIZE=$s --dart-define=TVC=$([ $s = xl ] && echo on || echo off) --dart-define=LOOK=$([ $s = small ] && echo sapphire || echo cocoa)
