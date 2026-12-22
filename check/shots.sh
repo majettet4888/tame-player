@@ -17,4 +17,4 @@ xdotool key Right; sleep .2; xdotool key Right; sleep .2; xdotool key Right; sho
 xdotool key m; shot 7-menu
 xdotool key Escape; sleep 1; xdotool key s; shot 8-search
 xdotool key Escape; sleep 1; xdotool keydown Return; sleep 1.2; xdotool keyup Return; shot 9-options
-pkill tame_player; sleep 1
+xdotool key Escape; sleep 1; xdotool key f; sleep .6; shot 10-unfav; sleep 3; xdotool key f; shot 11-fav; sleep 4; pkill tame_player; sleep 1

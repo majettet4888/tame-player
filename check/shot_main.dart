@@ -41,7 +41,7 @@ Future<void> main() async {
   app.active = 0;
   app.cats = const [ChannelGroup('a', 'Demo')];
   app.lastChannelId = 229;
-  app.favs = {231};
+  app.favs = {228, 229, 231, 234};
   app.channels = [for (final d in data) d.$1];
   app.byId = {for (final c in app.channels) c.id: c};
   app.catCounts = {'a': data.length};
