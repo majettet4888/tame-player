@@ -3000,7 +3000,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 const Wordmark(size: 32),
               ]),
               const SizedBox(height: 10),
-              Text(app.acc?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, w: FontWeight.w600, c: TameText.gold)),
+              Text(app.acc?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, w: FontWeight.w600, c: const Color(0xA6FFFFFF))),
             ]),
           ),
           Expanded(
@@ -3028,7 +3028,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       if (m.icon != null)
                         Padding(
                           padding: const EdgeInsets.only(right: 12),
-                          child: Icon(m.icon, size: 24, color: focused ? TP.ink : Colors.white),
+                          child: Icon(m.icon, size: 24, color: focused ? TP.ink : const Color(0xA6FFFFFF)), // softer than the words
                         ),
                       if (m.kind == 'cat')
                         Container(
@@ -3144,7 +3144,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                                     maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, c: i == idx ? TP.selText : TP.text)),
                               ),
                               const SizedBox(width: 10),
-                              Flexible(
+                              Expanded(
                                 flex: 2,
                                 child: Text(
                                   items[i].button || items[i].value.isEmpty ? items[i].value : '‹ ${items[i].value} ›',
