@@ -136,7 +136,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   List<Channel> list = [];
   DateTime cursor = DateTime.now();
   DateTime win = floor30(DateTime.now());
-  bool _past = false; // looking back at earlier shows in the guide
+  bool _past = false; // looking back at earlier shows in the guide (catch-up channels only)
+  DateTime _lastAct = DateTime.now(); // last button press
   int? playingId;
   bool osd = false, buffering = false, hasVideo = false, paused = false, _triedAlt = false;
   String? playError, toast;
@@ -174,6 +175,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       if (!mounted) return;
       final now = DateTime.now();
       if (now.isAfter(app.rangeEnd.subtract(const Duration(hours: 6)))) app.resetRange();
+      // left alone for a minute, the guide returns to what's on now
+      if (area == Area.guide && now.difference(_lastAct) >= const Duration(seconds: 60)) _toNow();
       if (!_past && cursor.isBefore(now)) cursor = now;
       final minT = floor30(now);
       if (!_past && win.isBefore(minT)) win = minT;
@@ -310,6 +313,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         const ChannelGroup('__all', 'All Channels'),
         const ChannelGroup('__fav', 'Favorites'),
         const ChannelGroup('__recent', 'Recently watched'),
+        const ChannelGroup('__catchup', 'Catch-up'),
         ...app.visibleCats,
       ];
 
@@ -370,6 +374,17 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     _past = false;
     cursor = DateTime.now();
     win = floor30(cursor);
+  }
+
+  void _toNow() {
+    _past = false;
+    cursor = DateTime.now();
+    win = floor30(cursor);
+  }
+
+  /// Earlier shows only make sense on channels with catch-up: landing on any other channel goes back to now.
+  void _leavePastIfNoCatchup() {
+    if (_past && !(cur?.catchup ?? false)) _toNow();
   }
 
   void _ensureVis() {
@@ -456,6 +471,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       final i = list.indexWhere((c) => c.id == playingId);
       if (i >= 0) {
         row = i;
+        _past = false;
         cursor = DateTime.now();
         win = floor30(cursor);
         _fixTop();
@@ -1253,6 +1269,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _act(String a) {
+    _lastAct = DateTime.now();
     if (_remCh != null && (a == 'ok' || a == 'back')) {
       if (a == 'ok') {
         _remindGo();
@@ -1337,11 +1354,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         if (list.isEmpty) return;
         row = (row + (a == 'up' ? -1 : 1) + list.length) % list.length;
         _fixTop();
+        _leavePastIfNoCatchup();
       case 'pgup':
       case 'pgdn':
         if (list.isEmpty) return;
         row = clampI(row + (a == 'pgup' ? -rows : rows), 0, list.length - 1);
         _fixTop();
+        _leavePastIfNoCatchup();
       case 'right':
         {
           if (ch == null) return;
@@ -1357,13 +1376,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         if (list.isEmpty) return;
         row = clampI(row + (a == 'rw' ? -rows : rows), 0, list.length - 1);
         _fixTop();
+        _leavePastIfNoCatchup();
       case 'left':
         {
           if (ch == null) return _openMenu();
-          // one show back at a time, into earlier shows too; the menu opens once there's nothing earlier
+          // one show back at a time; earlier shows only on catch-up channels. Otherwise the menu opens
           final p = app.progAt(ch, cursor);
           final pr = app.progAt(ch, p.start.subtract(const Duration(seconds: 1)));
           if (identical(pr, p) || !pr.end.isAfter(app.rangeStart.add(const Duration(minutes: 1)))) return _openMenu();
+          if (!ch.catchup && !pr.end.isAfter(now)) return _openMenu();
           if (pr.isLiveAt(now)) {
             cursor = now;
             _past = false;
@@ -1837,6 +1858,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _tapChannel(int i) {
+    _lastAct = DateTime.now();
     if (area == Area.menu) return _closeMenu();
     if (area != Area.guide || i >= list.length) return;
     final ch = list[i];
@@ -2232,6 +2254,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   if (v.abs() < 150 || list.isEmpty || area != Area.guide) return;
                   final steps = clampI((v.abs() / 500).ceil(), 1, nRows);
                   setState(() {
+                    _lastAct = DateTime.now();
                     row = clampI(row + (v < 0 ? steps : -steps), 0, list.length - 1);
                     _fixTop();
                   });
@@ -2260,7 +2283,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               child: Text(
                 allCats[clampI(catIdx, 0, allCats.length - 1)].id == '__fav'
                     ? 'No favorites yet. Hold OK on a channel (or press F) to add one'
-                    : 'No channels in this group.',
+                    : allCats[clampI(catIdx, 0, allCats.length - 1)].id == '__catchup'
+                        ? "Your provider isn't marking any channels as having catch-up"
+                        : 'No channels in this group.',
                 textAlign: TextAlign.center,
                 style:gs(18, c: TP.dim2),
               ),

@@ -317,6 +317,7 @@ class AppState extends ChangeNotifier {
     }
     if (c.id == '__fav') return channels.where((x) => favs.contains(x.id)).length;
     if (c.id == '__recent') return recent.where((id) => byId.containsKey(id)).length;
+    if (c.id == '__catchup') return _listFor(c).length;
     return catCounts[c.id] ?? 0;
   }
 
@@ -338,6 +339,10 @@ class AppState extends ChangeNotifier {
     }
     if (c.id == '__fav') return channels.where((x) => favs.contains(x.id)).toList();
     if (c.id == '__recent') return [for (final id in recent) if (byId[id] != null && !hiddenCh.contains(id)) byId[id]!];
+    // every channel the provider keeps earlier shows for, gathered in one place
+    if (c.id == '__catchup') {
+      return channels.where((x) => x.catchup && !hiddenGroups.contains(x.catId) && !hiddenCh.contains(x.id)).toList();
+    }
     return channels.where((x) => x.catId == c.id && !hiddenCh.contains(x.id)).toList();
   }
 

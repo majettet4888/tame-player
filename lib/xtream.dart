@@ -167,7 +167,7 @@ class XtreamClient {
         name: '${s['name'] ?? ''}'.trim(),
         catId: '${s['category_id'] ?? ''}',
         icon: (icon is String && icon.trim().isNotEmpty) ? icon.trim() : null,
-        catchup: '${s['tv_archive']}' == '1',
+        catchup: const {'1', 'true'}.contains('${s['tv_archive']}'.trim().toLowerCase()),
         epgId: '${s['epg_channel_id'] ?? ''}'.trim(),
         hue: (id * 37) % 360,
       ));
