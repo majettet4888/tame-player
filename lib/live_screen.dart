@@ -787,7 +787,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _choice('Color theme', 'guideLook', 'cocoa', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
-      _choice('TV color correction', 'tvcolor', 'on', const {'on': 'On (match the demo)', 'off': 'Off'}),
+      _choice('TV color correction', 'tvcolor', _tvColorDef, const {'on': 'On (TV on Dynamic or Vivid)', 'off': 'Off (TV on Movie or Standard)'}),
       _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3])),
       _choice('Channel numbers', 'nums', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
       _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
@@ -1932,7 +1932,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Color _shade(double white) => Color.alphaBlend(Colors.white.withValues(alpha: white), _guideLook.base);
 
   TameLook get _guideLook =>
-      (TameLook.byId[app.opt('guideLook', 'cocoa')] ?? TameLook.cocoa).tvCorrected(app.opt('tvcolor', 'on') == 'on' ? 1 : 0);
+      (TameLook.byId[app.opt('guideLook', 'cocoa')] ?? TameLook.cocoa).tvCorrected(app.opt('tvcolor', _tvColorDef) == 'on' ? 1 : 0);
+
+  // cocoa shows its true colors unless correction is switched on; the other colors keep it on as before
+  String get _tvColorDef => app.opt('guideLook', 'cocoa') == 'cocoa' ? 'off' : 'on';
 
   TextStyle _guideText(double size, {
     FontWeight weight = FontWeight.w400,
