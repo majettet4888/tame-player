@@ -182,9 +182,13 @@ class TameLook {
       // The TV lifts dark colors and washes them toward gray: darken, and keep (slightly boost) the color.
       final blue = (h.hue > 200 && h.hue < 290) ? 1.0 : 0.9;
       final k = strength * blue;
+      // Browns lose the most: the TV turns them into gray taupe with a pink edge. Cocoa gets extra color,
+      // leaning a little toward orange, so it still reads as brown.
+      final warm = glow != null;
       return h
+          .withHue((h.hue + (warm ? 4 * strength : 0)) % 360)
           .withLightness((h.lightness * (1 - 0.35 * k)).clamp(0.0, 1.0))
-          .withSaturation((h.saturation * (1 + 0.12 * strength)).clamp(0.0, 1.0))
+          .withSaturation((h.saturation * (1 + (warm ? 0.4 : 0.12) * strength)).clamp(0.0, 1.0))
           .toColor();
     }
     final g = background as LinearGradient;

@@ -787,7 +787,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _choice('Color theme', 'guideLook', 'cocoa', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
-      _choice('TV color correction', 'tvcolor', _tvColorDef, const {'on': 'On (TV on Dynamic or Vivid)', 'off': 'Off (TV on Movie or Standard)'}),
+      _choice('TV color correction', 'tvcolor', _tvColorDef, const {'on': 'On (for TVs)', 'off': 'Off (true colors)'}),
       _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3])),
       _choice('Channel numbers', 'nums', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
       _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
@@ -1905,8 +1905,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           _hints(),
           _video(),
           if (area == Area.menu)
-            const Positioned.fill(
-              child: IgnorePointer(child: ColoredBox(color: Color(0x80050C16))),
+            Positioned.fill(
+              // dims with the theme's own darkest color, so cocoa doesn't turn purple behind the menu
+              child: IgnorePointer(child: ColoredBox(color: _guideLook.background.colors.last.withValues(alpha: .55))),
             ),
           _big(_menu()),
           if (area == Area.settings) _big(_settingsPanel()),
@@ -1933,8 +1934,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   TameLook get _guideLook =>
       (TameLook.byId[app.opt('guideLook', 'cocoa')] ?? TameLook.cocoa).tvCorrected(app.opt('tvcolor', _tvColorDef) == 'on' ? 1 : 0);
 
-  // cocoa shows its true colors unless correction is switched on; the other colors keep it on as before
-  String get _tvColorDef => app.opt('guideLook', 'cocoa') == 'cocoa' ? 'off' : 'on';
+  // on for TV boxes; on a laptop cocoa shows its true colors (the other colors stay as before)
+  String get _tvColorDef => Platform.isAndroid || app.opt('guideLook', 'cocoa') != 'cocoa' ? 'on' : 'off';
 
   TextStyle _guideText(double size, {
     FontWeight weight = FontWeight.w400,
