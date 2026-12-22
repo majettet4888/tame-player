@@ -106,11 +106,10 @@ class StripesPainter extends CustomPainter {
 class Kbd extends StatelessWidget {
   final String k, label;
   final Color labelColor;
-  final Color edge;
-  const Kbd(this.k, this.label, {super.key, this.labelColor = const Color(0xFFDCE6F4), this.edge = TP.glow});
+  const Kbd(this.k, this.label, {super.key, this.labelColor = const Color(0xFFDCE6F4)});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        KeyCap(k, edge: edge),
+        KeyCap(k),
         const SizedBox(width: 7),
         Text(label, style: ts(16, c: labelColor)),
       ]);
@@ -272,28 +271,32 @@ VideoControllerConfiguration videoConfig(AppState app) {
 /// A remote button drawn as a thin glowing-blue outline with a white arrow or label inside.
 class KeyCap extends StatelessWidget {
   final String k;
-  final Color edge;
-  const KeyCap(this.k, {super.key, this.edge = TP.glow});
+  const KeyCap(this.k, {super.key});
   @override
   Widget build(BuildContext context) {
+    // clean white shapes and words, no outline around them
     const icons = {
-      '◀': Icons.arrow_left_rounded,
-      '▶': Icons.arrow_right_rounded,
-      '▲▼': Icons.unfold_more_rounded,
-      '▲': Icons.arrow_drop_up_rounded,
-      '▼': Icons.arrow_drop_down_rounded,
-      '▲▼◀▶': Icons.open_with_rounded,
-      '⏪ ⏩': Icons.fast_forward_rounded,
-      '♥': Icons.shield_rounded,
+      '◀': [Icons.arrow_left_rounded],
+      '▶': [Icons.arrow_right_rounded],
+      '▲▼': [Icons.arrow_drop_up_rounded, Icons.arrow_drop_down_rounded],
+      '▲': [Icons.arrow_drop_up_rounded],
+      '▼': [Icons.arrow_drop_down_rounded],
+      '▲▼◀▶': [Icons.open_with_rounded],
+      '⏪ ⏩': [Icons.fast_forward_rounded],
+      '♥': [Icons.shield_rounded],
     };
     final ic = icons[k];
-    return Container(
+    if (ic == null) return Text(k, style: ts(15, w: FontWeight.w800, c: Colors.white));
+    return SizedBox(
       height: 24,
-      constraints: const BoxConstraints(minWidth: 30),
-      padding: EdgeInsets.symmetric(horizontal: ic == null ? 7 : 2),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(6), border: Border.all(color: edge, width: 1.5)),
-      child: ic != null ? Icon(ic, size: 22, color: Colors.white) : Text(k, style: ts(13, w: FontWeight.w800, c: Colors.white)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final d in ic)
+          // the triangles have a lot of empty space around them: trim it
+          SizedBox(
+            width: 18,
+            child: OverflowBox(maxWidth: 40, maxHeight: 40, child: Icon(d, size: k.length > 2 || k == '♥' ? 20 : 34, color: Colors.white)),
+          ),
+      ]),
     );
   }
 }
