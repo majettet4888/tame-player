@@ -1924,8 +1924,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   // side panels use the chosen color theme instead of the old bright blue
   LinearGradient get _panelGrad {
     final g = _guideLook.background as LinearGradient;
-    // a hair off straight down: perfectly vertical fades can break into a hard band on newer graphics drivers
-    return LinearGradient(begin: const Alignment(-0.02, -1), end: const Alignment(0.02, 1), colors: g.colors, stops: g.stops);
+    return LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: g.colors, stops: g.stops);
   }
 
   /// A solid color from the chosen theme, lightened a little (0 = the theme's own base color).
