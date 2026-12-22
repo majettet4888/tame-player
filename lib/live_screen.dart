@@ -2012,7 +2012,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             const Icon(Icons.history_rounded, size: 22, color: TameText.secondary),
             Text(' Catch-up', style: _guideText(18, weight: FontWeight.w700, color: TameText.secondary)),
           ],
-          if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavMark(size: 26)),
+          if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavMark(size: 21)),
           if (ch.id == playingId) ...[
             const SizedBox(width: 14),
             OnAirDot(size: 12, color: _guideLook.dot),
@@ -2365,10 +2365,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               child: Semantics(label: 'Current playback channel', child: OnAirDot(size: 10 * guideScale, color: _guideLook.dot)),
             ),
           // keeps a long name out from under the corner mark
-          if (app.favs.contains(ch.id) && !ch.catchup && ch.id != playingId) SizedBox(width: 13 * guideScale),
+          if (app.favs.contains(ch.id) && !ch.catchup && ch.id != playingId) SizedBox(width: 11 * guideScale),
           ]),
           // favorites: the tiny Tamé logo sits in the top corner, away from the name and the playing dot
-          if (app.favs.contains(ch.id)) Positioned(top: 4, right: -4, child: FavMark(size: 16 * guideScale)),
+          if (app.favs.contains(ch.id)) Positioned(top: 5, right: -3, child: FavMark(size: 12.5 * guideScale)),
           ]),
         ),
       ),
@@ -3326,7 +3326,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             padding: const EdgeInsets.fromLTRB(12, 12, 24, 12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
-              color: const Color(0xF2152B45),
+              color: _shade(.07).withValues(alpha: .96),
               border: Border.all(color: const Color(0x40C9D2DC), width: 1.5),
               boxShadow: const [BoxShadow(color: Color(0x99000014), blurRadius: 26, offset: Offset(0, 10))],
             ),
