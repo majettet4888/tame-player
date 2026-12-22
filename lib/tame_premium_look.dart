@@ -17,7 +17,50 @@ class TameLook {
   base; // the color the backdrop fades into (bottom and left of the screen)
   final Gradient background; // page background behind everything
   final Color accent; // the ONE accent color: "Playing", now-line, progress dot
-  const TameLook(this.name, this.base, this.background, this.accent);
+  final Color? glow; // soft light behind the top of the guide (none on most looks)
+  final Color edge; // left edge of the selected show
+  final Color dot; // marks the channel playing in the preview
+  final Color tag; // "New", marks in the side panels
+  final Color watching; // the "Watching" label
+  final Color bar; // how far along the show is
+  final Color time; // start and end times, quieter than the title
+  final Color about; // the show's description
+  final Color selected; // title on the white selected show
+  final Color selectedSub; // times on the white selected show
+  const TameLook(
+    this.name,
+    this.base,
+    this.background,
+    this.accent, {
+    this.glow,
+    this.edge = const Color(0xFFE08A2C),
+    this.dot = const Color(0xFFFF8A2B),
+    this.tag = const Color(0xFFE08A2C),
+    this.watching = const Color(0xFFF0A04B),
+    this.bar = const Color(0xFFE08A2C),
+    this.time = TameText.time,
+    this.about = const Color(0xFF9FB4D3),
+    this.selected = TameText.onSelected,
+    this.selectedSub = TameText.onSelectedSub,
+  });
+
+  /// Cocoa with a warm glow and burnt orange.
+  static const cocoa = TameLook(
+    'Cocoa & burnt orange',
+    Color(0xFF33201A),
+    LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF5A3826), Color(0xFF33201A), Color(0xFF160C09)], stops: [0, 0.46, 1]),
+    Color(0xFFF2C14E),
+    glow: Color(0xFFA8683A),
+    edge: Color(0xFFC8551B),
+    dot: Color(0xFFD2601F),
+    tag: Color(0xFFE07A3C),
+    watching: Color(0xFFE07A3C),
+    bar: Color(0xFFF2C14E),
+    time: Color(0xFFDCC6B4),
+    about: Color(0xFFCDB6A4),
+    selected: Color(0xFF160C09),
+    selectedSub: Color(0xFF5D4A42),
+  );
 
   // The six picks from the color demo (exact demo colors). On TVs, tvCorrected() is applied so the
   // screen shows these colors instead of brightening them into electric blue.
@@ -114,6 +157,7 @@ class TameLook {
   );
 
   static const byId = {
+    'cocoa': cocoa,
     'sapphire': sapphire,
     'slate': slateNavy,
     'dusk': duskBlue,
@@ -149,7 +193,49 @@ class TameLook {
       fix(base),
       LinearGradient(begin: g.begin, end: g.end, colors: [for (final c in g.colors) fix(c)], stops: g.stops),
       accent,
+      glow: glow == null ? null : fix(glow!),
+      edge: edge,
+      dot: dot,
+      tag: tag,
+      watching: watching,
+      bar: bar,
+      time: time,
+      about: about,
+      selected: selected,
+      selectedSub: selectedSub,
     );
+  }
+}
+
+/// The soft light behind the top of the guide: a wide, flat oval that fades to nothing.
+class LookGlow extends StatelessWidget {
+  final Color color;
+  const LookGlow(this.color, {super.key});
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: RadialGradient(
+        center: const Alignment(0.32, -0.88),
+        radius: 1.157,
+        colors: [color.withValues(alpha: 0.69), color.withValues(alpha: 0.22), color.withValues(alpha: 0)],
+        stops: const [0, 0.48, 0.75],
+        transform: const _Flatten(0.51, -0.88),
+      ),
+    ),
+  );
+}
+
+/// Squashes a round gradient into a wide oval around its own center.
+class _Flatten extends GradientTransform {
+  final double amount;
+  final double centerY; // the gradient's Alignment.y
+  const _Flatten(this.amount, this.centerY);
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    final cy = bounds.center.dy + centerY * bounds.height / 2;
+    return Matrix4.identity()
+      ..setEntry(1, 1, amount)
+      ..setEntry(1, 3, cy * (1 - amount));
   }
 }
 
@@ -284,6 +370,7 @@ class GlassTile extends StatelessWidget {
   final double textScale;
   final bool compact;
   final double lift;
+  final TameLook look;
 
   const GlassTile({
     super.key,
@@ -296,6 +383,7 @@ class GlassTile extends StatelessWidget {
     this.textScale = 1,
     this.compact = false,
     this.lift = 1.045,
+    this.look = TameLook.cocoa,
   });
 
   @override
@@ -317,9 +405,9 @@ class GlassTile extends StatelessWidget {
           boxShadow: focused
               ? const [
                   BoxShadow(
-                    color: Color(0x73000000),
-                    blurRadius: 40,
-                    offset: Offset(0, 18),
+                    color: Color(0x66000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 2),
                   ),
                 ]
               : const [],
@@ -332,9 +420,15 @@ class GlassTile extends StatelessWidget {
             child: AnimatedContainer(
               duration: duration,
               decoration: BoxDecoration(
-                color: focused
-                    ? Colors.white
-                    : Color(onNow ? 0x1CFFFFFF : 0x12FFFFFF), // clearly lighter than the dark background
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: focused
+                      ? const [Colors.white, Colors.white]
+                      : onNow
+                          ? const [Color(0x26FFFFFF), Color(0x18FFFFFF)] // on now: a touch brighter
+                          : const [Color(0x1FFFFFFF), Color(0x12FFFFFF)],
+                ),
                 borderRadius: radius,
                 border: outlined ? Border.all(color: TameText.tertiary) : null,
               ),
@@ -343,12 +437,11 @@ class GlassTile extends StatelessWidget {
               foregroundDecoration: !focused
                   ? BoxDecoration(
                       borderRadius: radius,
-                      border: outlined ? null : Border.all(color: const Color(0x1FFFFFFF)),
                       gradient: const LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0x24FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
-                        stops: [0, 0.04, 1],
+                        colors: [Color(0x2BFFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
+                        stops: [0, 0.03, 1],
                       ),
                     )
                   : null,
@@ -359,7 +452,7 @@ class GlassTile extends StatelessWidget {
                     top: 0,
                     bottom: 0,
                     width: 6,
-                    child: const ColoredBox(color: Color(0xFFE08A2C)), // orange edge on the selected show
+                    child: ColoredBox(color: look.edge), // orange edge on the selected show
                   ),
                 Positioned.fill(child: Align(alignment: compact ? Alignment.center : Alignment.centerLeft, child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -379,7 +472,7 @@ class GlassTile extends StatelessWidget {
                             fontSize: (compact ? 11 : 14) * textScale,
                             fontWeight: FontWeight.w700,
                             color: focused
-                                ? TameText.onSelected
+                                ? look.selected
                                 : TameText.primary,
                           ),
                         ),
@@ -397,8 +490,8 @@ class GlassTile extends StatelessWidget {
                           fontFamily: 'Inter',
                           fontSize: 10.5 * textScale,
                           color: focused
-                              ? TameText.onSelectedSub
-                              : TameText.time,
+                              ? look.selectedSub
+                              : look.time,
                         ),
                       ),
                     ),
@@ -472,7 +565,8 @@ class NowLine extends StatelessWidget {
 /// like the light outside a TV studio. Marks the channel you're watching.
 class OnAirDot extends StatefulWidget {
   final double size;
-  const OnAirDot({super.key, this.size = 10});
+  final Color color;
+  const OnAirDot({super.key, this.size = 10, this.color = const Color(0xFFFF8A2B)});
   @override
   State<OnAirDot> createState() => _OnAirDotState();
 }
@@ -499,10 +593,10 @@ class _OnAirDotState extends State<OnAirDot> with SingleTickerProviderStateMixin
           height: widget.size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFFFF8A2B),
+            color: widget.color,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFFF8A2B).withValues(alpha: 0.35 + 0.45 * t),
+                color: widget.color.withValues(alpha: 0.35 + 0.45 * t),
                 blurRadius: widget.size * (0.6 + 0.9 * t),
                 spreadRadius: widget.size * 0.15 * t,
               ),

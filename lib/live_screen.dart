@@ -784,7 +784,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       }),
       _SetItem('Time format', app.use24 ? '24-hour' : '12-hour', (d) => app.setUse24(!app.use24)),
       _SetItem.header('Appearance'),
-      _choice('Color theme', 'guideLook', 'sapphire', {
+      _choice('Color theme', 'guideLook', 'cocoa', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
       _choice('TV color correction', 'tvcolor', 'on', const {'on': 'On (match the demo)', 'off': 'Off'}),
@@ -1551,15 +1551,17 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         curve: Curves.easeOutCubic,
         builder: (context, v, child) => Transform.translate(offset: Offset(-520 * v, 0), child: child),
         child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(colors: [Color(0xF2152B47), Color(0xE61D3758), Color(0x001D3758)], stops: [0, 0.82, 1]),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+                colors: [_shade(0).withValues(alpha: .95), _shade(.05).withValues(alpha: .9), _shade(.05).withValues(alpha: 0)],
+                stops: const [0, 0.82, 1]),
           ),
           padding: const EdgeInsets.fromLTRB(0, 24, 40, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(26, 0, 0, 12),
               child: Text(cats[clampI(catIdx, 0, cats.length - 1)].name.toUpperCase(),
-                  style: ts(15, w: FontWeight.w800, c: TP.orange).copyWith(letterSpacing: 1.1)),
+                  style: ts(15, w: FontWeight.w800, c: _guideLook.tag).copyWith(letterSpacing: 1.1)),
             ),
             for (var i = start; i < list.length && i < start + visible; i++)
               SizedBox(
@@ -1577,7 +1579,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       _sideAct('ok');
                     },
                     child: Row(children: [
-                      Container(width: 4, height: 40, color: ch.id == playingId ? TP.orange : Colors.transparent),
+                      Container(width: 4, height: 40, color: ch.id == playingId ? _guideLook.tag : Colors.transparent),
                       const SizedBox(width: 8),
                       SizedBox(
                         width: 44,
@@ -1770,7 +1772,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: const Color(0x40C9D2DC), width: 1.5),
-                color: const Color(0xFA152B45),
+                color: _shade(.04).withValues(alpha: .98),
                 boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 14))],
               ),
               child: Row(children: [
@@ -1797,7 +1799,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     Text(secs > 0 ? 'COMING UP' : 'STARTING NOW', style: ts(15, w: FontWeight.w800, c: TP.orangeDeep)),
                     Text(_remTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(24, w: FontWeight.w800, c: Colors.white)),
                     Text('${ch.num} · ${app.nameOf(ch)}${auto ? '  ·  switching automatically' : ''}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, c: TP.softBlue)),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, c: _guideLook.time)),
                     const SizedBox(height: 10),
                     Row(children: [
                       chip('OK', 'Watch now', _remindGo),
@@ -1925,8 +1927,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: g.colors, stops: g.stops);
   }
 
+  /// A solid color from the chosen theme, lightened a little (0 = the theme's own base color).
+  Color _shade(double white) => Color.alphaBlend(Colors.white.withValues(alpha: white), _guideLook.base);
+
   TameLook get _guideLook =>
-      (TameLook.byId[app.opt('guideLook', 'sapphire')] ?? TameLook.sapphire).tvCorrected(app.opt('tvcolor', 'on') == 'on' ? 1 : 0);
+      (TameLook.byId[app.opt('guideLook', 'cocoa')] ?? TameLook.cocoa).tvCorrected(app.opt('tvcolor', 'on') == 'on' ? 1 : 0);
 
   TextStyle _guideText(double size, {
     FontWeight weight = FontWeight.w400,
@@ -1937,7 +1942,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return Positioned.fill(
       child: IgnorePointer(
         // painted exactly like the side panels, so the guide and the panels are the same color on the TV
-        child: DecoratedBox(decoration: BoxDecoration(gradient: _panelGrad)),
+        child: DecoratedBox(
+          decoration: BoxDecoration(gradient: _panelGrad),
+          child: _guideLook.glow == null ? null : LookGlow(_guideLook.glow!),
+        ),
       ),
     );
   }
@@ -1956,12 +1964,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             decoration: BoxDecoration(color: const Color(0x38FFFFFF), borderRadius: BorderRadius.circular(2)),
           ),
         ),
-        SizedBox(width: constraints.maxWidth * value, height: 4, child: const ColoredBox(color: TP.orange)),
+        SizedBox(width: constraints.maxWidth * value, height: 4, child: ColoredBox(color: _guideLook.bar)),
         Positioned(
           left: (constraints.maxWidth - dot) * value,
           child: SizedBox.square(
             dimension: dot,
-            child: DecoratedBox(decoration: const BoxDecoration(color: TP.orange, shape: BoxShape.circle)),
+            child: DecoratedBox(decoration: BoxDecoration(color: _guideLook.bar, shape: BoxShape.circle)),
           ),
         ),
       ]);
@@ -2003,9 +2011,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavHeart(on: true, size: 26)),
           if (ch.id == playingId) ...[
             const SizedBox(width: 14),
-            const OnAirDot(size: 12),
+            OnAirDot(size: 12, color: _guideLook.dot),
             const SizedBox(width: 8),
-            Text('Watching', style: _guideText(19, weight: FontWeight.w600, color: const Color(0xFFF0A04B))),
+            Text('Watching', style: _guideText(19, weight: FontWeight.w600, color: _guideLook.watching)),
           ],
         ]),
         const SizedBox(height: 7),
@@ -2029,7 +2037,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     maxLines: long ? 2 : 1, overflow: TextOverflow.ellipsis, style: long ? big.copyWith(fontSize: 27) : big);
               }),
             ),
-            if (tag != null) ...[const SizedBox(width: 10), Text(tag, style: _guideText(15, weight: FontWeight.w700, color: TP.orange))],
+            if (tag != null) ...[const SizedBox(width: 10), Text(tag, style: _guideText(15, weight: FontWeight.w700, color: _guideLook.tag))],
           ]);
         }),
         const SizedBox(height: 6),
@@ -2068,7 +2076,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               p.desc,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: _guideText(19, color: const Color(0xFF9FB4D3)),
+              style: _guideText(19, color: _guideLook.about),
             ),
           ),
         ],
@@ -2331,7 +2339,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   maxLines: 1,
                   softWrap: false,
                   textAlign: TextAlign.right,
-                  style: _guideText(13 * guideScale, weight: FontWeight.w600, color: isCur ? TameText.gold : TameText.time)),
+                  style: _guideText(13 * guideScale, weight: FontWeight.w600, color: isCur ? TameText.gold : _guideLook.time)),
             ),
             const SizedBox(width: 10),
           ] else
@@ -2349,7 +2357,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (ch.id == playingId)
             Padding(
               padding: const EdgeInsets.only(left: 6),
-              child: Semantics(label: 'Current playback channel', child: OnAirDot(size: 10 * guideScale)),
+              child: Semantics(label: 'Current playback channel', child: OnAirDot(size: 10 * guideScale, color: _guideLook.dot)),
             ),
           if (app.favs.contains(ch.id)) Padding(padding: const EdgeInsets.only(left: 6), child: FavHeart(on: true, size: 20 * guideScale)),
           ]),
@@ -2392,6 +2400,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         child: Padding(
           padding: EdgeInsets.fromLTRB(0, 4, gap, 4),
           child: GlassTile(
+            look: _guideLook,
             focused: focus,
             outlined: f && !focus,
             title: label,
@@ -2436,7 +2445,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         _goFull();
       }),
       if (rt != null)
-        (hasRem ? Icons.alarm_on_rounded : Icons.alarm_rounded, hasRem ? 'Reminder on' : 'Remind me', hasRem ? TP.orange : null, () {
+        (hasRem ? Icons.alarm_on_rounded : Icons.alarm_rounded, hasRem ? 'Reminder on' : 'Remind me', hasRem ? _guideLook.tag : null, () {
           app.toggleReminder(ch, rt);
           _closeSettings();
           _toast(hasRem ? 'Reminder cancelled' : "★ I'll remind you about ${splitTag(rt.title).$1} at ${fmt(rt.start)}");
@@ -2521,10 +2530,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             builder: (context, v, child) => Transform.translate(offset: Offset(0, 200 * v), child: child),
             child: Container(
               padding: const EdgeInsets.fromLTRB(40, 22, 40, 0),
-              decoration: const BoxDecoration(
-                color: Color(0xFF0E1D31), // solid, so the guide doesn't show through
-                border: Border(top: BorderSide(color: Color(0x33C9D2DC))),
-                boxShadow: [BoxShadow(color: Color(0x99000014), blurRadius: 30, offset: Offset(0, -8))],
+              decoration: BoxDecoration(
+                color: _shade(0), // solid, so the guide doesn't show through
+                border: const Border(top: BorderSide(color: Color(0x33FFFFFF))),
+                boxShadow: const [BoxShadow(color: Color(0x99000014), blurRadius: 30, offset: Offset(0, -8))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
@@ -2562,7 +2571,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         transform: i == idx ? (Matrix4.identity()..translate(0.0, -6.0)) : Matrix4.identity(),
                         decoration: BoxDecoration(
                           // plain colors (no gradient) so moving between buttons fades smoothly
-                          color: i == idx ? Colors.white : const Color(0xFF1A2E4A),
+                          color: i == idx ? Colors.white : _shade(.09),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: i == idx ? Colors.white : const Color(0x2EC9D2DC)),
                           boxShadow: i == idx ? const [BoxShadow(color: Color(0x80000000), blurRadius: 20, offset: Offset(0, 10))] : null,
@@ -2578,7 +2587,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           Container(
                             width: 26,
                             height: 3,
-                            decoration: BoxDecoration(color: i == idx ? TP.orange : Colors.transparent, borderRadius: BorderRadius.circular(2)),
+                            decoration: BoxDecoration(color: i == idx ? _guideLook.tag : Colors.transparent, borderRadius: BorderRadius.circular(2)),
                           ),
                         ]),
                       ),
@@ -2873,7 +2882,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 const Wordmark(size: 32),
               ]),
               const SizedBox(height: 10),
-              Text(app.acc?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, w: FontWeight.w600, c: TP.softBlue)),
+              Text(app.acc?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, w: FontWeight.w600, c: _guideLook.time)),
             ]),
           ),
           Expanded(
@@ -2901,7 +2910,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       if (m.icon != null)
                         Padding(
                           padding: const EdgeInsets.only(right: 12),
-                          child: Icon(m.icon, size: 24, color: focused ? TP.ink : TP.orange),
+                          child: Icon(m.icon, size: 24, color: focused ? TP.ink : _guideLook.tag),
                         ),
                       if (m.kind == 'cat')
                         Container(
@@ -2910,7 +2919,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           margin: const EdgeInsets.only(right: 12),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: m.cat == catIdx ? TP.orange : Colors.transparent,
+                            color: m.cat == catIdx ? _guideLook.tag : Colors.transparent,
                           ),
                         ),
                       Expanded(
@@ -2923,7 +2932,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       ),
                       if (m.kind == 'cat') const SizedBox(width: 8),
                       if (m.kind == 'cat')
-                        Text('${m.count}', style: ts(18, w: FontWeight.w600, c: focused ? TP.selSub : TP.softBlue)),
+                        Text('${m.count}', style: ts(18, w: FontWeight.w600, c: focused ? TP.selSub : _guideLook.time)),
                     ]),
                   ),
                 );
@@ -2992,7 +3001,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           Padding(
                             padding: const EdgeInsets.fromLTRB(30, 16, 30, 6),
                             child: Text(items[i].label.toUpperCase(),
-                                style: ts(13, w: FontWeight.w800, c: TP.orange).copyWith(letterSpacing: 1.2)),
+                                style: ts(13, w: FontWeight.w800, c: _guideLook.tag).copyWith(letterSpacing: 1.2)),
                           )
                         else
                           LiftItem(
@@ -3097,14 +3106,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   onSubmitted: (_) => _submitInput(),
                   decoration: InputDecoration(
                     hintText: hint,
-                    hintStyle: ts(18, c: const Color(0xFF8FA3B8)),
+                    hintStyle: ts(18, c: _guideLook.about),
                     counterText: '',
                     prefixIcon: _inputMode == 'search' ? const Icon(Icons.search, color: TP.dim) : null,
                     filled: true,
-                    fillColor: const Color(0xFF20395A),
+                    fillColor: _shade(.12),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: Color(0xFF3A5C85), width: 2),
+                      borderSide: BorderSide(color: _shade(.28), width: 2),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -3148,7 +3157,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                                         Text(_results[i].sub,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: ts(16, c: i == resIdx ? TP.selSub : TP.softBlue)),
+                                            style: ts(16, c: i == resIdx ? TP.selSub : _guideLook.time)),
                                       ]),
                                     ),
                                   ]),
@@ -3214,11 +3223,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           width: 430,
           padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF1D3758), Color(0xFF152B45)],
-            ),
+            gradient: _panelGrad,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0x40C9D2DC)),
             boxShadow: const [BoxShadow(color: Color(0xB3000014), blurRadius: 60, offset: Offset(0, 24))],
