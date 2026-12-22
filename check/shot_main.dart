@@ -11,7 +11,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   const size = String.fromEnvironment('SIZE', defaultValue: 'large');
-  SharedPreferences.setMockInitialValues({'opt_guidesize': size, 'opt_introsound': 'off', 'opt_guideTheme': 'espresso'});
+  SharedPreferences.setMockInitialValues({'opt_guidesize': size, 'opt_introsound': 'off', 'opt_guideLook': const String.fromEnvironment('LOOK', defaultValue: 'cocoa'), 'opt_tvcolor': const String.fromEnvironment('TVC', defaultValue: 'on')});
   FlutterSecureStorage.setMockInitialValues({});
   final app = AppState();
   await app.load();

@@ -11,15 +11,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: {channel: stable, cache: true}
-      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev libmpv-dev mpv libsecret-1-dev xvfb xdotool imagemagick libgl1-mesa-dri openbox
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang cmake pkg-config libgtk-3-dev libmpv-dev mpv libsecret-1-dev xvfb xdotool imagemagick libgl1-mesa-dri openbox pulseaudio libasound2-plugins gdb
       - run: |
           flutter create --org com.tameplayer --project-name tame_player --platforms=linux .
           cp check/shot_main.dart lib/shot_main.dart
           sed -i 's/if (Platform.isAndroid) {/if (true) {/' lib/live_screen.dart
           sed -i 's/-Wall -Werror/-Wall/' linux/CMakeLists.txt
           flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib
+          printf 'pcm.!default pulse\nctl.!default pulse\n' > ~/.asoundrc
+          pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=n; pactl set-default-sink n
           for s in large xl small; do
-            flutter build linux --release -t lib/shot_main.dart --dart-define=SIZE=$s
+            flutter build linux --release -t lib/shot_main.dart --dart-define=SIZE=$s --dart-define=TVC=$([ $s = xl ] && echo on || echo off) --dart-define=LOOK=$([ $s = small ] && echo sapphire || echo cocoa)
             xvfb-run -a -s "-screen 0 1920x1080x24" bash -c "openbox & sleep 1; bash check/shots.sh $s"
           done
       - if: always()

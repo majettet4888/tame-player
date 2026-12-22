@@ -6,7 +6,7 @@ for n in 20 2 4 12 7; do convert -size 108x72 xc:'#1c5fa5' -fill white -gravity 
 cd "$GITHUB_WORKSPACE"
 ./build/linux/x64/release/bundle/tame_player > /tmp/shots/app-$S.log 2>&1 &
 sleep 22
-W=$(xdotool search --name tame_player | tail -1); xdotool windowmove $W 0 0; xdotool windowsize $W 1920 1080; xdotool windowfocus $W; sleep 3
+W=$(xdotool search --onlyvisible --class tame | tail -1); [ -z "$W" ] && { xwininfo -root -tree; exit 1; }; xdotool windowmove $W 0 0; xdotool windowsize $W 1920 1080; xdotool windowfocus $W; sleep 3
 shot(){ sleep 1.5; import -window root /tmp/shots/$S-$1.png; }
 shot 1-start
 for k in 1 2 3; do xdotool key Down; sleep .3; done; shot 2-down3
@@ -15,4 +15,6 @@ xdotool key Down Down Down Down Down Down; shot 4-bottom
 xdotool key Up Up; xdotool key Right; shot 5-right
 xdotool key Right; sleep .2; xdotool key Right; sleep .2; xdotool key Right; shot 6-right-more
 xdotool key m; shot 7-menu
+xdotool key Escape; sleep 1; xdotool key s; shot 8-search
+xdotool key Escape; sleep 1; xdotool keydown Return; sleep 1.2; xdotool keyup Return; shot 9-options
 pkill tame_player; sleep 1
