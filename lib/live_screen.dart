@@ -2034,7 +2034,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             const Icon(Icons.history_rounded, size: 22, color: TameText.secondary),
             Text(' Catch-up', style: _guideText(18, weight: FontWeight.w700, color: TameText.secondary)),
           ],
-          if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavMark(size: 21)),
+          if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 10), child: FavMark(size: 27)),
           if (ch.id == playingId) ...[
             const SizedBox(width: 14),
             OnAirDot(size: 12, color: _guideLook.dot),
@@ -2390,10 +2390,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               child: Semantics(label: 'Current playback channel', child: OnAirDot(size: 10 * guideScale, color: _guideLook.dot)),
             ),
           // keeps a long name out from under the corner mark
-          if (app.favs.contains(ch.id) && !ch.catchup && ch.id != playingId) SizedBox(width: 11 * guideScale),
+          if (app.favs.contains(ch.id) && !ch.catchup && ch.id != playingId) SizedBox(width: 14 * guideScale),
           ]),
           // favorites: the tiny Tamé logo sits in the top corner, away from the name and the playing dot
-          if (app.favs.contains(ch.id)) Positioned(top: 5, right: -3, child: FavMark(size: 12.5 * guideScale)),
+          if (app.favs.contains(ch.id)) Positioned(top: 3, right: -4, child: FavMark(size: 16.5 * guideScale)),
           ]),
         ),
       ),
@@ -2956,7 +2956,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       if (m.icon != null)
                         Padding(
                           padding: const EdgeInsets.only(right: 12),
-                          child: Icon(m.icon, size: 24, color: focused ? TP.ink : _guideLook.tag),
+                          child: Icon(m.icon, size: 24, color: focused ? TP.ink : Colors.white),
                         ),
                       if (m.kind == 'cat')
                         Container(
