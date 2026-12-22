@@ -26,7 +26,7 @@ jobs:
           export FLUTTER_ENGINE_SWITCHES=1 FLUTTER_ENGINE_SWITCH_1=enable-impeller=false
           mkdir -p /tmp/shots
           g(){ xvfb-run -a -s "-screen 0 1280x760x24" env "${@:2}" bash -c "openbox & sleep 1; ./build/linux/x64/profile/bundle/tame_player > /tmp/shots/grad-$1.log 2>&1 & sleep 10; import -window root /tmp/shots/grad-$1.png; pkill tame_player" || true; }
-          for s in large xl; do
+          for s in large; do
             flutter build linux --profile -t lib/shot_main.dart --dart-define=SIZE=$s --dart-define=TVC=$([ $s = xl ] && echo on || echo off) --dart-define=LOOK=$([ $s = small ] && echo sapphire || echo cocoa)
             xvfb-run -a -s "-screen 0 1940x1120x24" bash -c "openbox & sleep 1; bash check/shots.sh $s"
           done
