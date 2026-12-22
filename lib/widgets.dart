@@ -199,40 +199,27 @@ class LiftItem extends StatelessWidget {
 }
 
 
-const kHeart = TP.orange;
-
-/// Small heart that "fills in" with a little pop when a channel becomes a favorite.
-class FavHeart extends StatelessWidget {
-  final bool on;
+/// The favorites mark: a tiny Tamé logo, with a little pop when a channel becomes a favorite.
+class FavMark extends StatelessWidget {
   final double size;
-  const FavHeart({super.key, required this.on, this.size = 18});
+  final bool filled; // false = just removed from Favorites: faded
+  const FavMark({super.key, this.size = 18, this.filled = true});
 
   @override
   Widget build(BuildContext context) {
-    if (!on) return SizedBox(width: size, height: size);
+    final mark = Image.asset('assets/logo.png',
+        width: size, height: size, fit: BoxFit.contain, filterQuality: FilterQuality.medium, semanticLabel: 'Favorite');
+    if (!filled) return Opacity(opacity: 0.4, child: mark);
     return TweenAnimationBuilder<double>(
       key: const ValueKey('fav-on'),
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 650),
-      builder: (context, v, _) {
-        final fill = Curves.easeOutBack.transform(v < 0.25 ? 0 : (v - 0.25) / 0.75);
-        final pop = 1 + 0.35 * (v < 0.6 ? v / 0.6 : (1 - v) / 0.4);
-        return Transform.scale(
-          scale: pop,
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: Stack(alignment: Alignment.center, children: [
-              Icon(Icons.favorite_border, size: size, color: kHeart),
-              Transform.scale(scale: fill, child: Icon(Icons.favorite, size: size, color: kHeart)),
-            ]),
-          ),
-        );
-      },
+      duration: const Duration(milliseconds: 450),
+      builder: (context, v, child) =>
+          Transform.scale(scale: 1 + 0.35 * (v < 0.5 ? v / 0.5 : (1 - v) / 0.5), child: child),
+      child: mark,
     );
   }
 }
-
 
 /// Splits a provider tag like "ᴺᵉʷ" or "ᴸᶦᵛᵉ" (tiny raised letters) off the end of a show title.
 /// Returns the clean title and the tag word (NEW, LIVE, …) or null.
@@ -297,6 +284,7 @@ class KeyCap extends StatelessWidget {
       '▼': Icons.arrow_drop_down_rounded,
       '▲▼◀▶': Icons.open_with_rounded,
       '⏪ ⏩': Icons.fast_forward_rounded,
+      '♥': Icons.shield_rounded,
     };
     final ic = icons[k];
     return Container(
