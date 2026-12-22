@@ -9,11 +9,11 @@ sleep 22
 W=$(xdotool search --onlyvisible --class tame | tail -1); [ -z "$W" ] && { xwininfo -root -tree; exit 1; }; xdotool windowmove $W 0 0; xdotool windowsize $W 1920 1080; sleep 6; xdotool windowmove $W 0 0; xdotool windowfocus $W; sleep 2
 shot(){ sleep 1.5; import -window root -crop 1920x1080+1+20 +repage /tmp/shots/$S-$1.png; }
 shot 1-start
-xdotool key Left; shot 2-left-no-catchup
-xdotool key Escape; sleep 1; xdotool key Up; sleep .4; xdotool key Left; sleep .4; xdotool key Left; shot 3-past-catchup
-xdotool key Down; shot 4-down-back-to-now
-xdotool key Up; sleep .4; xdotool key Left; sleep .4; xdotool key Left; sleep .5; xdotool key Escape; shot 5-back-once-now
-xdotool key m; sleep 1; xdotool key Down; sleep .3; xdotool key Down; sleep .3; xdotool key Down; shot 6-browse-catchup
-xdotool key Down; sleep .3; xdotool key Down; shot 7-browse-premium; xdotool key Return; shot 8-premium-open
-xdotool keydown Return; sleep 1.2; xdotool keyup Return; shot 9-options
+xdotool key m; sleep .8; for k in 1 2 3 4 5 6 7; do xdotool key Down; sleep .25; done; shot 2-menu-settings
+xdotool key Return; sleep .8; for k in 1 2 3; do xdotool key Down; sleep .3; done; shot 3-settings
+xdotool key Return; sleep .5; shot 4-theme-list
+for k in 1 2 3 4 5; do xdotool key Down; sleep .3; done; xdotool key Return; shot 5-picked-other
+for k in 1 2 3 4 5; do xdotool key Up; sleep .3; done; xdotool key Return; shot 6-picked-cocoa
+xdotool key Escape; shot 7-back-in-settings
+xdotool key Escape; sleep .5; xdotool key m; sleep .8; for k in 1 2 3 4 5; do xdotool key Down; sleep .3; done; xdotool key Return; shot 8-premium-line
 pkill tame_player; sleep 1
