@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:async';
 import 'dart:io' show Platform, exit;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -202,7 +201,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   /// A channel that keeps stopping gets more loaded ahead, without anyone touching a setting.
   void _onStall() {
     final t = _tuneAt;
-    if (!hasVideo || paused || t == null || DateTime.now().difference(t).inSeconds < 8) return;
+    if (!hasVideo || paused || DateTime.now().difference(t).inSeconds < 8) return;
     _stalls++;
     if (_stalls >= 2 && _bufLevel < 2) {
       _stalls = 0;
