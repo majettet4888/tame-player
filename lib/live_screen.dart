@@ -2172,7 +2172,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return Positioned(
       bottom: 56,
       right: 26,
-      width: 430,
+      width: 470,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 1, end: 0),
         duration: const Duration(milliseconds: 350),
@@ -2530,14 +2530,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       top: 24,
       width: _clockWidth,
       child: Column(children: [
-        Image.asset('assets/logo.png', width: 70),
-        const SizedBox(height: 7),
-        Text(fmt(n), maxLines: 1, style: _guideText(32, weight: FontWeight.w600, color: Colors.white)),
+        // no logo here: it's in the side panel, on the intro and on the app icon
+        FittedBox(fit: BoxFit.scaleDown, child: Text(fmt(n), maxLines: 1, style: _guideText(38, weight: FontWeight.w600, color: Colors.white))),
+        const SizedBox(height: 2),
         Builder(builder: (context) {
           final v = cursor.isAfter(n) ? cursor : n;
           final other = v.year != n.year || v.month != n.month || v.day != n.day;
           final label = '${days[v.weekday - 1]}, ${months[v.month - 1]} ${v.day}';
-          return Text(label, maxLines: 1, style: _guideText(16, color: other ? TameText.primary : TameText.secondary));
+          return Text(label, maxLines: 1, style: _guideText(19, color: other ? TameText.primary : TameText.about));
         }),
       ]),
     );
@@ -3349,11 +3349,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SilverPlate(
-                padding: EdgeInsets.fromLTRB(14, 9, 22, 9),
+                padding: EdgeInsets.fromLTRB(11, 7, 16, 7),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Image(image: AssetImage('assets/logo.png'), width: 46, filterQuality: FilterQuality.medium),
-                  SizedBox(width: 12),
-                  Wordmark(size: 28, onWhite: true),
+                  Image(image: AssetImage('assets/logo.png'), width: 36, filterQuality: FilterQuality.medium),
+                  SizedBox(width: 10),
+                  Wordmark(size: 21, onWhite: true),
                 ]),
               ),
               const SizedBox(height: 10),

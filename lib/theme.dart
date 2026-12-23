@@ -125,11 +125,11 @@ class Wordmark extends StatelessWidget {
         fontFamily: 'Montserrat', fontWeight: FontWeight.w800, fontSize: size, height: 1, letterSpacing: size * 0.03, color: Colors.white,
         decoration: TextDecoration.none);
     final t2 = TextStyle(
-        fontFamily: 'Montserrat', fontWeight: FontWeight.w700, fontSize: size * 0.42, letterSpacing: size * 0.16,
-        color: onWhite ? const Color(0xFFDD6B1C) : const Color(0xFFF2B544), decoration: TextDecoration.none);
+        fontFamily: 'Montserrat', fontWeight: FontWeight.w700, fontSize: size * (onWhite ? 0.49 : 0.42), letterSpacing: size * (onWhite ? 0.12 : 0.16),
+        color: onWhite ? const Color(0xFFC9560E) : const Color(0xFFF2B544), decoration: TextDecoration.none);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: align, children: [
       onWhite
-          ? Text('TAMÉ', style: t1.copyWith(color: const Color(0xFF17509E)))
+          ? Text('TAMÉ', style: t1.copyWith(color: const Color(0xFF144A96)))
           : GradientText(
               Text('TAMÉ', style: t1),
               const LinearGradient(

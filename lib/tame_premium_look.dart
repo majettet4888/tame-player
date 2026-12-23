@@ -559,7 +559,7 @@ class SilverPlate extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFFE8ECEF), Color(0xFFCBD2D9), Color(0xFFA3ADB8)],
+            colors: [Color(0xFFE2E6EA), Color(0xFFC6CDD4), Color(0xFFA5AEB8)],
             stops: [0, .5, 1],
           ),
           borderRadius: BorderRadius.circular(14),

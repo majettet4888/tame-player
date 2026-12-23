@@ -1281,26 +1281,29 @@ class _VodScreenState extends State<VodScreen> {
           left: side,
           right: side,
           top: 26,
-          height: 56,
+          height: 48,
           child: Row(children: [
-            Expanded(
+            Text(series ? 'TV Shows' : 'Movies', style: ts(32, w: FontWeight.w700)),
+            const SizedBox(width: 26),
+            SizedBox(
+              width: 380,
               child: TextField(
                 controller: _searchCtl,
                 focusNode: _searchFocus,
                 textInputAction: TextInputAction.search,
-                style: ts(22, w: FontWeight.w600, c: TameText.inkOnWhite),
+                style: ts(19, w: FontWeight.w600, c: TameText.inkOnWhite),
                 cursorColor: TameText.progress,
                 onTap: () => setState(() => _inResults = false),
                 onChanged: _find,
                 onSubmitted: (_) => _toResults(),
                 decoration: InputDecoration(
                   hintText: series ? 'Search TV Shows' : 'Search Movies',
-                  hintStyle: ts(22, c: const Color(0x80000000)),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 28, color: Color(0xFF55585F)),
+                  hintStyle: ts(19, c: const Color(0x80000000)),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 24, color: Color(0xFF55585F)),
                   filled: true,
                   fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 11),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
                 ),
               ),
             ),
@@ -1308,17 +1311,17 @@ class _VodScreenState extends State<VodScreen> {
             GestureDetector(
               onTap: _speak,
               child: Container(
-                width: 56,
-                height: 56,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(shape: BoxShape.circle, color: listening ? TameText.progress : const Color(0x33FFFFFF)),
-                child: const Icon(Icons.mic_rounded, size: 28, color: Colors.white),
+                child: const Icon(Icons.mic_rounded, size: 25, color: Colors.white),
               ),
             ),
           ]),
         ),
         const Positioned(
           left: side,
-          top: 96,
+          top: 92,
           child: Row(children: [
             Kbd('▲', 'Speak', labelColor: TameText.about),
             SizedBox(width: 26),
