@@ -30,6 +30,7 @@ const double _previewWidth = 440; // about 20% bigger
 const double _previewHeight = _previewWidth * 9 / 16;
 const double _infoLeft = _guideInset + 18;
 const double _clockWidth = 172;
+const double _setPanelW = 410; // settings, on the right
 const double _previewRight = _guideInset + _clockWidth + 24;
 
 
@@ -152,6 +153,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   // ---------------------------------------------------------------- playback, set up by itself
 
+  bool _otherName = false;
   bool _compat = false; // this channel needed the backup way to show video
   int _bufLevel = 0, _stalls = 0;
 
@@ -177,6 +179,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         if (hasVideo) {
           _retries = 0;
           playError = null;
+          if (_otherName) {
+            // that name worked: use it from now on
+            _otherName = false;
+            app.setOpt('ua', app.opt('ua', 'tame') == 'vlc' ? 'tame' : 'vlc');
+          }
         }
       });
     }));
@@ -337,7 +344,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     setState(() => playError = 'Reconnecting… ($_retries of 5)');
     _retryTimer?.cancel();
     _retryTimer = Timer(Duration(seconds: 2 * _retries), () {
-      if (mounted && playingId != null) _open();
+      if (!mounted || playingId == null) return;
+      if (_retries < 2) return _open();
+      _otherName = _retries.isEven;
+      _applyPlayerProps().then((_) {
+        if (mounted && playingId != null) _open();
+      });
     });
   }
 
@@ -358,11 +370,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       'cache-secs': ahead,
       'demuxer-readahead-secs': ahead,
       'network-timeout': '20',
-      'deinterlace': app.opt('deint', 'no'),
+      'deinterlace': 'auto', // only when a channel needs it
       'alang': app.opt('alang', 'eng,en'),
       'slang': app.opt('alang', 'eng,en'),
       'sid': app.opt('subs', 'no') == 'auto' ? 'auto' : 'no',
-      'user-agent': app.opt('ua', 'tame') == 'vlc' ? 'VLC/3.0.20 LibVLC/3.0.20' : 'TamePlayer/0.1',
+      // some providers only let in names they know: after two failed tries it goes by the other name
+      'user-agent': (app.opt('ua', 'tame') == 'vlc') != _otherName ? 'VLC/3.0.20 LibVLC/3.0.20' : 'TamePlayer/0.1',
     };
     for (final e in props.entries) {
       try {
@@ -487,6 +500,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     if (playingId != ch.id) {
       // every channel starts out the fast way
       _stalls = 0;
+      if (_otherName) {
+        _otherName = false;
+        _applyPlayerProps();
+      }
       if (_compat) {
         _bufLevel = 0;
         _startPlayer();
@@ -753,7 +770,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   /// While you pick a picture shape, the preview slides out from under the settings so you can see it change.
   bool get _picking => area == Area.settings && setPage == 'pick' && _pickTitle.endsWith(' picture') && !_isFull;
   bool get _pickingFull => _picking && _pickTitle.startsWith('Full');
-  double get _pvShift => _picking ? 460 * _panelK + 24 - _previewRight : 0;
+  double get _pvShift => _picking ? _setPanelW * _panelK + 24 - _previewRight : 0;
 
   void _openPick(String title, Map<String, String> opts, String Function() cur, void Function(String) set) {
     setState(() {
@@ -861,7 +878,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             setState(() => area = Area.guide);
             _openInput('rename', initial: app.nameOf(ch));
           }, button: true),
-          _SetItem('Hide this channel', 'Settings › Hide channels to undo', (d) {
+          _SetItem('Hide this channel', 'undo in Settings', (d) {
             app.toggleHiddenCh(ch.id);
             _closeSettings();
             _toast('Channel hidden');
@@ -964,7 +981,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       return [
         _SetItem.header('Show or hide groups  ·  hidden groups also leave All Channels'),
         _SetItem('Show all', '', (d) => app.setAllGroups(true), button: true),
-        _SetItem('Hide all', 'then show only the ones you watch', (d) => app.setAllGroups(false), button: true),
+        _SetItem('Hide all', '', (d) => app.setAllGroups(false), button: true),
         for (final c in app.cats)
           _SetItem(c.name, app.hiddenGroups.contains(c.id) ? 'Hidden' : 'Shown', (d) => app.toggleHidden(c.id)),
       ];
@@ -978,10 +995,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _choice('Preview picture', 'pvfit', 'fill', const {'fill': 'Fill', 'zoom': 'Movie zoom (no bars)', 'fit': 'Fit'}),
       _choice('Full-screen picture', 'fsfit', 'fit', const {'fit': 'Fit', 'fill': 'Fill (zoom)', 'movie': 'Movie zoom (no bars)', 'stretch': 'Stretch'}),
       _choice('TV color correction', 'tvcolor', _tvColorDef, const {'on': 'On (for TVs)', 'off': 'Off (true colors)'}),
-      _choice('Deinterlace', 'deint', 'no', const {'no': 'Off', 'yes': 'On'}, engine: true),
       _SetItem.header('Sound'),
       _choice('Audio language', 'alang', 'eng,en',
-          const {'eng,en': 'English', 'spa,es': 'Spanish', 'fre,fra,fr': 'French', 'por,pt': 'Portuguese', '': 'Default'},
+          const {'eng,en': 'English', 'spa,es': 'Spanish', 'fre,fra,fr': 'French', 'por,pt': 'Portuguese', 'kor,ko': 'Korean', 'chi,zho,zh': 'Chinese', '': 'Default'},
           engine: true),
       _choice('Subtitles', 'subs', 'no', const {'no': 'Off', 'auto': 'On'}, engine: true),
       _SetItem.header('Guide'),
@@ -997,7 +1013,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       }),
       _SetItem.header('Connection'),
       _choice('Stream format', 'fmt', 'auto', const {'auto': 'Auto', 'ts': 'TS', 'hls': 'HLS'}, reopen: true),
-      _choice('Identify as', 'ua', 'tame', const {'tame': 'Tame Player', 'vlc': 'VLC'}, reopen: true),
       _SetItem.header('Small display choices'),
       _choice('Channel numbers', 'nums', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
       _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
@@ -1028,8 +1043,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         _toast('Recently watched cleared');
       }, button: true),
       _SetItem('Clear favorites', '${app.favs.length} saved', (d) {
-        app.clearFavs();
-        _toast('Favorites cleared');
+        final n = app.favs.length;
+        if (n == 0) return _toast('No favorites to clear');
+        _showDialog('Clear all your favorites?', n == 1 ? '1 channel comes out of Favorites.' : 'All $n channels come out of Favorites.', 'Keep them', 'Clear', () {
+          app.clearFavs();
+          _toast('Favorites cleared');
+        }, stay: true);
       }, button: true),
       ];
     }
@@ -1054,7 +1073,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _SetItem.header('Reminders'),
       _choice('Remind me', 'remindlead', '1',
           const {'1': 'At start', '2': '2 min early', '5': '5 min early', '10': '10 min early'}),
-      _choice('When a reminder goes off', 'remindauto', 'switch', const {'switch': 'Switch to it', 'ask': 'Just remind me'}),
       _SetItem('Upcoming reminders', '${app.reminders.length}  ›', (d) => _openPage('reminders'), button: true),
       _SetItem.header('Parental control'),
       _SetItem(app.opt('pin', '').isEmpty ? 'Set a 4-digit PIN' : 'Change the PIN', '', (d) {
@@ -1110,7 +1128,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           button: true,
         ),
       if (app.acc != null)
-        _SetItem('Change login details', 'New server, username or password', (d) {
+        _SetItem('Change login details', '›', (d) {
           _closeSettings();
           Navigator.of(context)
               .push(MaterialPageRoute(builder: (_) => LoginScreen(app: app, editIndex: app.active)))
@@ -1140,7 +1158,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         (d) => _updateButton(),
         button: true,
       ),
-      _SetItem('Tame Player 0.1 · build $kBuild', exp == null ? '' : 'Subscription ends ${exp.month}/${exp.day}/${exp.year}', null,
+      _SetItem('Build $kBuild', exp == null ? '' : 'Subscription ends ${exp.month}/${exp.day}/${exp.year}', null,
           button: true),
       _SetItem('Advanced settings', '›', (d) => _openPage('advanced'), button: true),
     ];
@@ -1509,6 +1527,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _act(String a) {
+    if (_remCh != null && (a == 'left' || a == 'right')) {
+      setState(() => _remIdx = 1 - _remIdx);
+      return;
+    }
+    if (_remCh != null && a == 'ok' && _remIdx == 1) return _remindSnooze();
     if (_remCh != null && (a == 'ok' || a == 'back')) {
       if (a == 'ok') {
         _remindGo();
@@ -1928,9 +1951,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     }
   }
 
-  void _showDialog(String title, String sub, String no, String yes, VoidCallback yesAct, {int start = 0}) {
+  bool _dlgStay = false; // go back to the settings page afterwards
+
+  void _showDialog(String title, String sub, String no, String yes, VoidCallback yesAct, {int start = 0, bool stay = false}) {
     setState(() {
       _dlgFrom = area == Area.full ? Area.full : Area.guide;
+      _dlgStay = stay;
       _dlgTitle = title;
       _dlgSub = sub;
       _dlgNo = no;
@@ -1942,7 +1968,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _dialogAct(String a) {
-    void close() => setState(() => area = _dlgFrom == Area.full && playingId != null ? Area.full : Area.guide);
+    void close() => setState(() => area = _dlgStay ? Area.settings : _dlgFrom == Area.full && playingId != null ? Area.full : Area.guide);
     switch (a) {
       case 'left':
       case 'right':
@@ -1960,6 +1986,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   String _remTitle = '';
   int _remTotal = 0, _remLeft = 0;
   Timer? _remTimer;
+  int _remIdx = 0; // 0 = Watch now, 1 = Snooze
 
   void _checkReminders() {
     if (_remCh != null) return;
@@ -1971,6 +1998,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final secsToStart = ((r['start'] as int) - DateTime.now().millisecondsSinceEpoch) ~/ 1000;
     setState(() {
       _remCh = ch;
+      _remIdx = 0;
       _remTitle = '${r['title']}';
       _remTotal = secsToStart < 20 ? 20 : secsToStart;
       _remLeft = _remTotal;
@@ -1980,11 +2008,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       if (!mounted) return;
       setState(() => _remLeft--);
       if (_remLeft <= 0) {
-        if (app.opt('remindauto', 'switch') == 'switch') {
-          _remindGo();
-        } else if (_remLeft <= -60) {
-          _remindCancel();
-        }
+        _remindGo(); // nobody answered: that's what the reminder was for
       }
     });
   }
@@ -2002,6 +2026,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     if (area == Area.guide || area == Area.full) _goFull();
   }
 
+  void _remindSnooze() {
+    final ch = _remCh;
+    final t = _remTitle;
+    _remindCancel();
+    if (ch == null) return;
+    app.snoozeReminder(ch.id, t, 5);
+    _toast("★ I'll ask again in 5 minutes");
+  }
+
   void _remindCancel() {
     _remTimer?.cancel();
     if (mounted) setState(() => _remCh = null);
@@ -2010,25 +2043,24 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _reminderCard() {
     final ch = _remCh!;
     final secs = _remLeft < 0 ? 0 : _remLeft;
-    final auto = app.opt('remindauto', 'switch') == 'switch';
     final when = secs >= 60 ? '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}' : '${secs}s';
-    Widget chip(String k, String label, VoidCallback onTap) => GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(color: const Color(0x14FFFFFF), borderRadius: BorderRadius.circular(9)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              KeyCap(k),
-              const SizedBox(width: 8),
-              Text(label, style: ts(17, w: FontWeight.w700, c: Colors.white)),
-            ]),
-          ),
-        );
+    Widget choice(int i, String label, VoidCallback onTap) {
+      final on = _remIdx == i;
+      return GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(color: on ? Colors.white : const Color(0x1FFFFFFF), borderRadius: BorderRadius.circular(9)),
+          child: Text(label, style: ts(17, w: FontWeight.w700, c: on ? TP.selText : Colors.white)),
+        ),
+      );
+    }
+
     // sits low on the right, over the guide, so it never covers the clock or the show title
     return Positioned(
       bottom: 48,
       right: 28,
-      width: 560,
+      width: 640,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 1, end: 0),
         duration: const Duration(milliseconds: 350),
@@ -2057,7 +2089,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       child: CircularProgressIndicator(
                         value: _remTotal <= 0 ? 0 : (secs / _remTotal).clamp(0.0, 1.0).toDouble(),
                         strokeWidth: 5,
-                        color: TP.orange,
+                        color: _guideLook.tag,
                         backgroundColor: const Color(0x33FFFFFF),
                       ),
                     ),
@@ -2065,17 +2097,23 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   ]),
                 ),
                 const SizedBox(width: 16),
+                if ((ch.icon ?? '').trim().isNotEmpty) ...[
+                  ChannelBadge(ch: ch, w: 84, h: 56, fontSize: 20),
+                  const SizedBox(width: 16),
+                ],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(secs > 0 ? 'COMING UP' : 'STARTING NOW', style: ts(15, w: FontWeight.w800, c: TP.orangeDeep)),
+                    Text(secs > 0 ? 'COMING UP' : 'STARTING NOW', style: ts(15, w: FontWeight.w800, c: _guideLook.tag)),
                     Text(_remTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(24, w: FontWeight.w800, c: Colors.white)),
-                    Text('${ch.num} · ${app.nameOf(ch)}${auto ? '  ·  switching automatically' : ''}',
+                    Text('${ch.num} · ${app.nameOf(ch)}  ·  switches by itself',
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, c: _guideLook.time)),
                     const SizedBox(height: 10),
                     Row(children: [
-                      chip('OK', 'Watch now', _remindGo),
+                      choice(0, 'Watch now', _remindGo),
                       const SizedBox(width: 10),
-                      chip('BACK', 'Cancel', _remindCancel),
+                      choice(1, 'Snooze 5 min', _remindSnooze),
+                      const Spacer(),
+                      Text('BACK to cancel', style: ts(14, c: _guideLook.time)),
                     ]),
                   ]),
                 ),
@@ -3265,7 +3303,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                             },
                             child: Row(children: [
                               Expanded(
-                                flex: 3,
+                                flex: items[i].label.length.clamp(8, 40), // the longer side gets more room
                                 child: Text(items[i].label,
                                     maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, c: i == idx ? TP.selText : TP.text)),
                               ),
@@ -3274,9 +3312,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                                 items[i].fav!
                                     ? Image.asset('assets/logo.png', width: 24, height: 24, fit: BoxFit.contain, filterQuality: FilterQuality.medium)
                                     : Icon(Icons.shield_outlined, size: 23, color: i == idx ? const Color(0x66000000) : const Color(0x59FFFFFF))
-                              else
+                              else if (items[i].value.isNotEmpty)
                               Expanded(
-                                flex: 2,
+                                flex: (items[i].value.length + 5).clamp(8, 40),
                                 child: Text(
                                   items[i].button || items[i].value.isEmpty ? items[i].value : '‹ ${items[i].value} ›',
                                   maxLines: 1,
@@ -3302,12 +3340,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           right: 0,
           top: 0,
           bottom: 0,
-          width: 460,
+          width: _setPanelW,
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 1, end: 0),
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
-            builder: (context, v, child) => Transform.translate(offset: Offset(460 * v, 0), child: child),
+            builder: (context, v, child) => Transform.translate(offset: Offset(_setPanelW * v, 0), child: child),
             child: Container(
               padding: const EdgeInsets.only(top: 26, bottom: 14),
               decoration: BoxDecoration(
