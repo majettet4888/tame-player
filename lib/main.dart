@@ -190,7 +190,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                         gradient: RadialGradient(
                           center: Alignment(0, -0.15),
                           radius: 1.15,
-                          colors: [Color(0xFFE6EAED), Color(0xFFBEC6CE), Color(0xFF7F8A96)],
+                          colors: [Color(0xFFDDE2E6), Color(0xFFB3BCC5), Color(0xFF737E8A)],
                           stops: [0, 0.5, 1],
                         ),
                       ),
@@ -216,9 +216,10 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                         // soft white light behind the logo
                         _glow(Colors.white, r * 1.1, Offset(cx + r * 0.05 * math.cos(l), cy - 20), strength * 0.9 * pop),
                         Center(
-                          child: Transform.translate(
-                            offset: const Offset(0, -20),
-                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          // the logo and name fill most of the screen, whatever its size
+                          child: SizedBox(
+                            height: box.maxHeight * .82,
+                            child: FittedBox(child: Column(mainAxisSize: MainAxisSize.min, children: [
                               Opacity(
                                 opacity: pop * (1 - gone),
                                 child: Transform.scale(
@@ -237,7 +238,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 34),
+                              const SizedBox(height: 26),
                               Opacity(
                                 opacity: nameIn * (1 - gone),
                                 child: Transform.translate(
@@ -258,7 +259,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                                   ),
                                 ),
                               ),
-                            ]),
+                            ])),
                           ),
                         ),
                       ]),
