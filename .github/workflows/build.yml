@@ -31,8 +31,9 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -skin 1920x1080
           script: bash check/emu.sh
       - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: emu, path: /tmp/shots}
+        run: |
+          git config user.name check; git config user.email check@users.noreply.github.com
+          git checkout --orphan guide-emu && git rm -rfq --cached . && cp -r /tmp/shots ./emu_out && git add -f emu_out && git commit -qm emu && git push -f origin guide-emu
   shots:
     runs-on: ubuntu-latest
     timeout-minutes: 28
@@ -40,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: {channel: stable, cache: true}
-      - run: for i in 1 2 3; do sudo apt-get update && sudo timeout 240 apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=5 install -y ninja-build clang cmake pkg-config libgtk-3-dev libmpv-dev mpv ffmpeg libsecret-1-dev xvfb xdotool imagemagick libgl1-mesa-dri openbox pulseaudio libasound2-plugins && break; done
+      - run: for i in 1 2 3; do sudo apt-get update && sudo timeout 240 apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=5 install -y ninja-build clang cmake pkg-config libgtk-3-dev libmpv-dev mpv ffmpeg gdb libsecret-1-dev xvfb xdotool imagemagick libgl1-mesa-dri openbox pulseaudio libasound2-plugins && break; done
       - run: |
           flutter create --org com.tameplayer --project-name tame_player --platforms=linux .
           cp check/shot_main.dart lib/shot_main.dart

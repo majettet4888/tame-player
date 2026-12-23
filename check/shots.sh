@@ -13,8 +13,14 @@ $APP > /tmp/shots/app-intro.log 2>&1 &
 sleep 1.2; for i in $(seq -w 1 34); do import -window root -resize 640x /tmp/intro/$i.png; sleep .12; done
 montage /tmp/intro/*.png -tile 5x -geometry +3+3 /tmp/shots/00-intro.png; pkill tame_player; sleep 1
 
-if true; then $APP > /tmp/shots/app-$S.log 2>&1 &
+for try in 1 2 3; do
+$APP > /tmp/shots/app-$S-$try.log 2>&1 &
 sleep 14; place 3
+xdotool key Down; sleep .6; import -window root /tmp/f1.png; xdotool key Up; sleep .6; import -window root /tmp/f2.png
+D=$(compare -metric AE /tmp/f1.png /tmp/f2.png null: 2>&1 | cut -d' ' -f1); echo "try $try changed $D" >> /tmp/shots/freeze.log
+[ "${D%.*}" != 0 ] && break
+sudo gdb -p $(pgrep -n tame_player) -batch -ex 'thread apply all bt 14' > /tmp/shots/stuck-$try.log 2>&1; pkill -9 tame_player; sleep 2
+done
 # reminder: due about 20 s after start, handled first
 sleep 14; shot 11-reminder; k Right; shot 11b-snooze .5; k BackSpace; sleep .5
 # movies
@@ -55,6 +61,5 @@ k Down; k Return; shot a17-clear-recent
 k Down; k Return; shot a18-clear-fav; k BackSpace; k BackSpace; k BackSpace; k BackSpace; sleep .5
 # ---- side panel, every row that isn't a group
 menu; for i in $(seq 16); do xdotool key Down; sleep .15; done; shot p1-bottom
-fi
-grep -n -i -A8 "exception\|RenderFlex" /tmp/shots/app-$S.log | head -60 > /tmp/shots/errors.log
+grep -n -i -A8 "exception\|RenderFlex" /tmp/shots/app-$S-*.log | head -60 > /tmp/shots/errors.log
 pkill tame_player; sleep 1
