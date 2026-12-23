@@ -62,7 +62,7 @@ final introDone = ValueNotifier<bool>(false);
 double _c01(double v) => v < 0 ? 0 : (v > 1 ? 1 : v);
 
 /// The opening: soft orange and blue lights drift behind the logo, the logo pops in,
-/// the name fades in, it waits until the channels are ready, then the logo grows and fades away.
+/// the name fades in, it waits until the channels are ready, then the logo pulses once and fades before the guide shows.
 class IntroGate extends StatefulWidget {
   final Widget child;
   final AppState app;
@@ -73,7 +73,7 @@ class IntroGate extends StatefulWidget {
 }
 
 class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
-  // 0 → 0.7 : lights, logo pop, name (about 3.5 s)   ·   0.7 → 1 : logo grows and fades (about 1.5 s)
+  // 0 → 0.7 : lights, logo pop, name (about 3.5 s)   ·   0.7 → 1 : one pulse, then it fades
   late final AnimationController c;
   late final AnimationController lights;
   bool done = false;
@@ -154,17 +154,19 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
             builder: (context, _) {
               final t = c.value;
               final l = lights.value * 2 * math.pi;
-              // deep sapphire stage · light bloom · logo rises out of a blur · gold line opens · a light sweep crosses the name · logo flies toward you
+              // brushed silver stage, the logo rises out of a blur, a line opens, light sweeps across,
+              // one soft pulse, the logo fades away completely, and only then the guide fades in
               final inT = Curves.easeOut.transform(_c01(t / 0.1));
               final pop = Curves.easeOutCubic.transform(_c01((t - 0.05) / 0.12));
               final blur = 18 * (1 - pop);
               final lineIn = Curves.easeOutCubic.transform(_c01((t - 0.15) / 0.1));
               final nameIn = Curves.easeOut.transform(_c01((t - 0.18) / 0.08));
               final sweep = _c01((t - 0.28) / 0.16); // light passes across the logo and name
-              final sweep2 = _c01((t - 0.6) / 0.16);
-              final grow = Curves.easeInCubic.transform(_c01((t - 0.86) / 0.14));
-              final out = Curves.easeIn.transform(_c01((t - 0.93) / 0.07));
-              final scale = (0.82 + 0.18 * pop) * (1 + 0.015 * math.sin(l * 2) * (1 - grow)) + 2.2 * grow;
+              final sweep2 = _c01((t - 0.5) / 0.16);
+              final beat = math.sin(math.pi * Curves.easeInOut.transform(_c01((t - 0.7) / 0.14)));
+              final gone = Curves.easeInOut.transform(_c01((t - 0.86) / 0.06));
+              final out = Curves.easeInOut.transform(_c01((t - 0.92) / 0.08));
+              final scale = 0.82 + 0.18 * pop + 0.07 * beat;
               final s = sweep2 > 0 ? sweep2 : sweep;
               Widget sheen(Widget child) => ShaderMask(
                     blendMode: BlendMode.srcATop,
@@ -188,7 +190,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                         gradient: RadialGradient(
                           center: Alignment(0, -0.15),
                           radius: 1.15,
-                          colors: [Color(0xFF22324F), Color(0xFF111D30), Color(0xFF070D18)],
+                          colors: [Color(0xFFE6EAED), Color(0xFFBEC6CE), Color(0xFF7F8A96)],
                           stops: [0, 0.5, 1],
                         ),
                       ),
@@ -203,24 +205,22 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                                   center: Alignment(0, (cy / box.maxHeight) * 2 - 1),
                                   transform: GradientRotation(l / 3),
                                   colors: const [
-                                    Color(0x00FFFFFF), Color(0x55A9C8FF), Color(0x00FFFFFF), Color(0x40FFB45A),
-                                    Color(0x00FFFFFF), Color(0x55A9C8FF), Color(0x00FFFFFF), Color(0x40FFB45A), Color(0x00FFFFFF),
+                                    Color(0x00FFFFFF), Color(0xCCFFFFFF), Color(0x00FFFFFF), Color(0x99FFFFFF),
+                                    Color(0x00FFFFFF), Color(0xCCFFFFFF), Color(0x00FFFFFF), Color(0x99FFFFFF), Color(0x00FFFFFF),
                                   ],
                                 ),
                               ),
                             ),
                           ),
                         ),
-                        // warm and cool light blooms
-                        _glow(const Color(0xFFFF9A3C), r * 0.9, Offset(cx + r * 0.22 * math.cos(l), cy + r * 0.06 * math.sin(l)), strength * 0.45),
-                        _glow(const Color(0xFF3D7BFF), r * 1.05, Offset(cx - r * 0.24 * math.cos(l + 1), cy - r * 0.07 * math.sin(l + 1)), strength * 0.55),
-                        _glow(Colors.white, r * 0.55, Offset(cx, cy - 40), strength * 0.18 * pop),
+                        // soft white light behind the logo
+                        _glow(Colors.white, r * 1.1, Offset(cx + r * 0.05 * math.cos(l), cy - 20), strength * 0.9 * pop),
                         Center(
                           child: Transform.translate(
                             offset: const Offset(0, -20),
                             child: Column(mainAxisSize: MainAxisSize.min, children: [
                               Opacity(
-                                opacity: pop,
+                                opacity: pop * (1 - gone),
                                 child: Transform.scale(
                                   scale: scale,
                                   child: ImageFiltered(
@@ -229,8 +229,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                                       decoration: BoxDecoration(
                                         borderRadius: BorderRadius.circular(48),
                                         boxShadow: [
-                                          BoxShadow(color: const Color(0xFFFF9A3C).withAlpha((90 * pop).round()), blurRadius: 70, spreadRadius: 4),
-                                          const BoxShadow(color: Color(0x99000000), blurRadius: 40, offset: Offset(0, 20)),
+                                          const BoxShadow(color: Color(0x4D1B2430), blurRadius: 44, offset: Offset(0, 22)),
                                         ],
                                       ),
                                       child: sheen(Image.asset('assets/logo.png', width: 210)),
@@ -240,23 +239,22 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                               ),
                               const SizedBox(height: 34),
                               Opacity(
-                                opacity: nameIn * (1 - _c01(grow * 3)),
+                                opacity: nameIn * (1 - gone),
                                 child: Transform.translate(
                                   offset: Offset(0, 16 * (1 - nameIn)),
-                                  child: sheen(const Wordmark(size: 96, align: CrossAxisAlignment.center)),
+                                  child: sheen(const Wordmark(size: 96, onWhite: true, align: CrossAxisAlignment.center)),
                                 ),
                               ),
                               const SizedBox(height: 22),
                               // gold line opens from the center
                               Opacity(
-                                opacity: lineIn * (1 - _c01(grow * 3)),
+                                opacity: lineIn * (1 - gone),
                                 child: Container(
                                   width: 360 * lineIn,
                                   height: 3,
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(2),
-                                    gradient: const LinearGradient(colors: [Color(0x00F2B544), Color(0xFFF2B544), Color(0xFFFF8A2B), Color(0x00FF8A2B)]),
-                                    boxShadow: const [BoxShadow(color: Color(0x99FF9A3C), blurRadius: 14)],
+                                    gradient: const LinearGradient(colors: [Color(0x00DD6B1C), Color(0xFFDD6B1C), Color(0xFFDD6B1C), Color(0x00DD6B1C)]),
                                   ),
                                 ),
                               ),

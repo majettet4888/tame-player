@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:http/http.dart' as http;
 
@@ -63,8 +64,35 @@ class VodItem {
   final String name, rating, year, ext, plot;
   final String? poster;
   final bool series;
-  final String catId;
+  final String catId, genre;
+  final String? backdrop;
+  final int added; // when the provider added it (seconds)
+
+  /// The name without the year at the end: "Road Wars (2022)" → Road Wars
+  String get title => name.replaceFirst(RegExp(r'\s*\((19|20)\d\d\)\s*$'), '');
+  int get yearNum =>
+      int.tryParse(RegExp(r'(19|20)\d\d').firstMatch(year)?.group(0) ?? '') ??
+      int.tryParse(RegExp(r'\(((19|20)\d\d)\)\s*$').firstMatch(name)?.group(1) ?? '') ??
+      0;
+
+  Map<String, dynamic> toJson() => {'id': id, 'n': name, 'r': rating, 'y': year, 'e': ext, 'p': poster, 'c': catId, 'g': genre, 'b': backdrop};
+  factory VodItem.fromJson(Map j, bool series) => VodItem(
+        id: int.tryParse('${j['id']}') ?? 0,
+        name: '${j['n'] ?? ''}',
+        rating: '${j['r'] ?? ''}',
+        year: '${j['y'] ?? ''}',
+        ext: '${j['e'] ?? 'mp4'}',
+        poster: j['p'] as String?,
+        catId: '${j['c'] ?? ''}',
+        genre: '${j['g'] ?? ''}',
+        backdrop: j['b'] as String?,
+        series: series,
+      );
+
   const VodItem({
+    this.genre = '',
+    this.backdrop,
+    this.added = 0,
     this.catId = '',
     required this.id,
     required this.name,
@@ -107,6 +135,17 @@ String b64(String? s) {
   }
 }
 
+/// Kept outside the class so only the bytes travel to the background.
+dynamic Function() _reader(List<int> bytes) => () => jsonDecode(utf8.decode(bytes, allowMalformed: true));
+
+/// Providers send pictures as one address, a list, or a list written as text.
+String? firstImage(dynamic v) {
+  if (v is List) return v.isEmpty ? null : firstImage(v.first);
+  if (v is! String) return null;
+  final m = RegExp(r'https?://[^\s"\],]+').firstMatch(v.replaceAll(r'\/', '/'));
+  return m?.group(0);
+}
+
 int _toInt(dynamic v) => int.tryParse('${v ?? ''}') ?? 0;
 
 class XtreamClient {
@@ -124,7 +163,10 @@ class XtreamClient {
     if (r.statusCode != 200) {
       throw XtreamException('The server answered with an error (${r.statusCode}).');
     }
-    return jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+    final bytes = r.bodyBytes;
+    // big lists are read in the background, so the screen never freezes
+    if (bytes.length > 400000) return Isolate.run(_reader(bytes));
+    return jsonDecode(utf8.decode(bytes, allowMalformed: true));
   }
 
   Future<AccountInfo> login() async {
@@ -235,6 +277,9 @@ class XtreamClient {
         series: series,
         catId: '${v['category_id'] ?? ''}',
         plot: '${v['plot'] ?? ''}'.trim(),
+        genre: '${v['genre'] ?? ''}'.trim(),
+        backdrop: firstImage(v['backdrop_path']),
+        added: _toInt(series ? v['last_modified'] : v['added']),
       ));
     }
     return out;

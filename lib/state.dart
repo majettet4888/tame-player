@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'widgets.dart' show tidyName;
 import 'xtream.dart';
 
 DateTime floor30(DateTime t) => DateTime(t.year, t.month, t.day, t.hour, t.minute < 30 ? 0 : 30);
@@ -152,6 +153,8 @@ class AppState extends ChangeNotifier {
       Future.delayed(const Duration(seconds: 8), loadFullGuide);
       vodCats.clear();
       vodLists.clear();
+      vodAll.clear();
+      _vodLoading.clear();
       Future.delayed(const Duration(seconds: 20), preloadVod);
     } catch (e) {
       error = friendlyError(e);
@@ -235,7 +238,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  String nameOf(Channel c) => renames[c.id] ?? c.name;
+  String nameOf(Channel c) => renames[c.id] ?? tidyName(c.name);
 
   void rename(int id, String name) {
     final n = name.trim();
@@ -425,7 +428,43 @@ class AppState extends ChangeNotifier {
   // ---------------------------------------------------------------- movies & shows, fetched once in the background
   final Map<bool, List<ChannelGroup>> vodCats = {};
   final Map<String, List<VodItem>> vodLists = {}; // "series:catId" -> items
+  final Map<bool, List<VodItem>> vodAll = {}; // every movie / every show
   final Map<bool, Future<void>> _vodLoading = {};
+
+  // My List and Continue Watching, kept per subscription
+  String _vk(String what, bool series) => '${what}_${series ? 's' : 'm'}_${acc?.key}';
+  List<VodItem> _vread(String what, bool series) {
+    try {
+      return [for (final j in jsonDecode(_prefs.getString(_vk(what, series)) ?? '[]') as List) VodItem.fromJson(j as Map, series)];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  void _vwrite(String what, bool series, List<VodItem> l) => _prefs.setString(_vk(what, series), jsonEncode([for (final v in l) v.toJson()]));
+
+  List<VodItem> myList(bool series) => _vread('mylist', series);
+  bool inMyList(VodItem v) => myList(v.series).any((x) => x.id == v.id);
+  void toggleMyList(VodItem v) {
+    final l = myList(v.series);
+    final had = l.any((x) => x.id == v.id);
+    l.removeWhere((x) => x.id == v.id);
+    if (!had) l.insert(0, v);
+    _vwrite('mylist', v.series, l);
+  }
+
+  /// Movies you stopped partway through, and shows you've been watching. Newest first.
+  List<VodItem> watching(bool series) => [
+        for (final v in _vread('watching', series))
+          if (series || vodPos('m${v.id}') > 30) v,
+      ];
+  void addWatching(VodItem v) {
+    final l = _vread('watching', v.series)..removeWhere((x) => x.id == v.id);
+    l.insert(0, v);
+    _vwrite('watching', v.series, l.take(30).toList());
+  }
+
+  Future<void> loadVod(bool series) => _preloadVod(series);
 
   /// Loads every movie and show list once, so switching categories is instant.
   Future<void> preloadVod() async {
@@ -438,6 +477,7 @@ class AppState extends ChangeNotifier {
         try {
           vodCats[series] ??= await c.vodCategories(series: series);
           final all = await c.vodList('', series: series); // one request for everything
+          vodAll[series] = all;
           final by = <String, List<VodItem>>{};
           for (final v in all) {
             (by[v.catId] ??= []).add(v);

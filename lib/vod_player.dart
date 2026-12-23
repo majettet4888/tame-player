@@ -34,9 +34,10 @@ String hms(Duration d) {
   return h > 0 ? '$h:$mm:$ss' : '$mm:$ss';
 }
 
-class _VodPlayerState extends State<VodPlayer> {
-  late final Player player;
-  late final VideoController vc;
+class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
+  late Player player;
+  late VideoController vc;
+  bool _compat = false, _gone = false;
   final FocusNode _focus = FocusNode();
   final List<StreamSubscription> _subs = [];
   Duration pos = Duration.zero, total = Duration.zero;
@@ -69,11 +70,9 @@ class _VodPlayerState extends State<VodPlayer> {
     if (mounted) await player.open(Media(widget.url));
   }
 
-  @override
-  void initState() {
-    super.initState();
+  void _make() {
     player = Player(configuration: const PlayerConfiguration(bufferSize: 64 * 1024 * 1024));
-    vc = VideoController(player, configuration: videoConfig());
+    vc = VideoController(player, configuration: videoConfig(compat: _compat));
     _subs.add(player.stream.position.listen((p) {
       if (mounted) setState(() => pos = p);
     }));
@@ -92,7 +91,7 @@ class _VodPlayerState extends State<VodPlayer> {
       if (mounted) setState(() => buffering = b);
     }));
     _subs.add(player.stream.error.listen((e) {
-      if (mounted && pos == Duration.zero) setState(() => error = 'This title won\'t play right now. Try again later.');
+      _failed();
     }));
     _subs.add(player.stream.completed.listen((done) {
       if (done) {
@@ -100,6 +99,41 @@ class _VodPlayerState extends State<VodPlayer> {
         if (mounted) Navigator.of(context).maybePop();
       }
     }));
+  }
+
+  /// It wouldn't start: try once more the backup way before giving up.
+  void _failed() {
+    if (!mounted || _gone || pos > Duration.zero) return;
+    if (_compat) {
+      setState(() => error = 'This title won\'t play right now. Try again later.');
+      return;
+    }
+    _compat = true;
+    final old = player;
+    for (final x in _subs) {
+      x.cancel();
+    }
+    _subs.clear();
+    _seeked = false;
+    setState(_make);
+    old.dispose();
+    _start();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    // another app came to the front: pause here and keep the spot
+    if (s == AppLifecycleState.paused) {
+      _save();
+      player.pause();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _make();
     _start();
     _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());
     _showOsd();
@@ -114,6 +148,8 @@ class _VodPlayerState extends State<VodPlayer> {
 
   @override
   void dispose() {
+    _gone = true;
+    WidgetsBinding.instance.removeObserver(this);
     _save();
     for (final s in _subs) {
       s.cancel();
@@ -200,7 +236,7 @@ class _VodPlayerState extends State<VodPlayer> {
             _showOsd();
           },
           child: Stack(fit: StackFit.expand, children: [
-            Video(controller: vc, controls: NoVideoControls, fill: Colors.black),
+            Video(key: ObjectKey(vc), controller: vc, controls: NoVideoControls, fill: Colors.black),
             if (buffering && error == null)
               const Center(child: SizedBox(width: 48, height: 48, child: CircularProgressIndicator(color: TP.orange, strokeWidth: 3))),
             if (error != null)

@@ -1,0 +1,38 @@
+import 'package:flutter/services.dart';
+
+/// An app installed on this TV box.
+class TvApp {
+  final String pkg, label;
+  const TvApp(this.pkg, this.label);
+}
+
+/// Things only the TV box itself can do: open other apps, listen when you press the microphone.
+/// On a laptop every call quietly answers "not available".
+class TvBridge {
+  static const _ch = MethodChannel('tame/tv');
+
+  static Future<T?> _call<T>(String m, [Object? args]) async {
+    try {
+      return await _ch.invokeMethod<T>(m, args);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<List<TvApp>> apps() async {
+    final l = await _call<List<Object?>>('apps') ?? const [];
+    return [
+      for (final e in l)
+        if (e is Map) TvApp('${e['pkg']}', '${e['label']}'),
+    ];
+  }
+
+  /// The app's own wide picture (or its icon), straight from the box.
+  static Future<Uint8List?> picture(String pkg) => _call<Uint8List>('picture', pkg);
+  static Future<bool> open(String pkg) async => await _call<bool>('open', pkg) ?? false;
+  static Future<bool> store(String pkg) async => await _call<bool>('store', pkg) ?? false;
+
+  /// Opens the listening screen and gives back what was said. null = nothing heard or not available.
+  static Future<String?> listen(String prompt) => _call<String>('listen', prompt);
+  static Future<bool> canListen() async => await _call<bool>('canListen') ?? false;
+}
