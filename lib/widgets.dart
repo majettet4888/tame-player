@@ -425,7 +425,7 @@ class Lift3D extends StatelessWidget {
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: const Alignment(.1, .6),
-                    colors: [Color(focused ? 0x4DFFFFFF : 0x1FFFFFFF), const Color(0x00FFFFFF)],
+                    colors: [Color(focused ? 0x38FFFFFF : 0x0FFFFFFF), const Color(0x00FFFFFF)],
                   ),
                 ),
               ),
