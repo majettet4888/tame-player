@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 
@@ -316,32 +317,148 @@ class KeyCap extends StatelessWidget {
   const KeyCap(this.k, {super.key});
   @override
   Widget build(BuildContext context) {
-    // clean white shapes and words, no outline around them
+    // every button name sits in its own soft box, so it never runs into the words next to it
     const icons = {
       '◀': [Icons.arrow_left_rounded],
       '▶': [Icons.arrow_right_rounded],
+      '◀▶': [Icons.arrow_left_rounded, Icons.arrow_right_rounded],
       '▲▼': [Icons.arrow_drop_up_rounded, Icons.arrow_drop_down_rounded],
       '▲': [Icons.arrow_drop_up_rounded],
       '▼': [Icons.arrow_drop_down_rounded],
-      '▲▼◀▶': [Icons.open_with_rounded],
-      '⏪ ⏩': [Icons.fast_forward_rounded],
       '♥': [Icons.shield_rounded],
+      'rw': [Icons.fast_rewind_rounded],
+      'ff': [Icons.fast_forward_rounded],
     };
-    if (k == 'Hold ▶') {
-      return const Row(mainAxisSize: MainAxisSize.min, children: [KeyCap('Hold'), SizedBox(width: 2), KeyCap('▶')]);
-    }
-    final ic = icons[k];
-    if (ic == null) return Text(k, style: ts(15, w: FontWeight.w800, c: Colors.white));
-    return SizedBox(
-      height: 24,
+    final held = k.startsWith('Hold ') && icons.containsKey(k.substring(5));
+    final ic = icons[held ? k.substring(5) : k];
+    final small = k == '♥' || k == 'rw' || k == 'ff';
+    return Container(
+      height: 26,
+      padding: EdgeInsets.symmetric(horizontal: ic == null || held ? 8 : 4),
+      decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(7)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        for (final d in ic)
+        if (ic == null || held) Text(held ? 'Hold' : k, style: ts(14, w: FontWeight.w800, c: Colors.white)),
+        if (held) const SizedBox(width: 2),
+        for (final d in ic ?? const <IconData>[])
           // the triangles have a lot of empty space around them: trim it
           SizedBox(
             width: 18,
-            child: OverflowBox(maxWidth: 40, maxHeight: 40, child: Icon(d, size: k.length > 2 || k == '♥' ? 20 : 34, color: Colors.white)),
+            child: OverflowBox(maxWidth: 40, maxHeight: 40, child: Icon(d, size: small ? 19 : 34, color: Colors.white)),
           ),
       ]),
     );
   }
 }
+
+/// Knows a held button from quick taps. Most remotes say "still held"; some wheels send a fast
+/// string of separate presses instead, faster and shorter than a thumb can tap.
+class HoldSense {
+  Duration _start = Duration.zero, _last = Duration.zero, _down = Duration.zero;
+  bool _any = false, _blink = false, _repeated = false;
+  int _n = 0;
+  bool fired = false; // this press has become a hold
+  bool isNew = false; // the first signal of a press
+
+  /// Feed it every down and repeat. True at the moment the press becomes a hold.
+  bool down(KeyEvent e) {
+    final t = e.timeStamp;
+    final repeat = e is KeyRepeatEvent;
+    final gap = (t - _last).inMilliseconds;
+    final string = _any && !_repeated && gap >= 0 && (gap < 130 || (gap < 260 && _blink));
+    isNew = !_any || (!repeat && !string);
+    if (isNew) {
+      _start = t;
+      _n = 0;
+      fired = false;
+      _repeated = false;
+    }
+    _any = true;
+    if (repeat) _repeated = true;
+    if (!repeat) _down = t;
+    _last = t;
+    _n++;
+    if (!fired && (repeat || _n >= 4) && (t - _start).inMilliseconds > 450) {
+      fired = true;
+      return true;
+    }
+    return false;
+  }
+
+  void up(KeyEvent e) => _blink = (e.timeStamp - _down).inMilliseconds < 25;
+}
+
+/// A tile with depth: the one you're on rises toward you, with a soft shadow under it and light along the top.
+class Lift3D extends StatelessWidget {
+  final bool focused, ring;
+  final double radius, grow;
+  final Widget child;
+  const Lift3D({super.key, required this.focused, required this.child, this.radius = 16, this.grow = 1.08, this.ring = true});
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(radius);
+    return AnimatedScale(
+      scale: focused ? grow : 1,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: r,
+          boxShadow: focused
+              ? const [
+                  BoxShadow(color: Color(0x99000000), blurRadius: 34, offset: Offset(0, 20)),
+                  BoxShadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 4)),
+                ]
+              : const [BoxShadow(color: Color(0x4D000000), blurRadius: 9, offset: Offset(0, 4))],
+        ),
+        child: ClipRRect(
+          borderRadius: r,
+          child: Stack(fit: StackFit.expand, children: [
+            child,
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: const Alignment(.35, 1),
+                    stops: focused ? const [0, .34, .345, 1] : const [0, .2, .21, 1],
+                    colors: focused
+                        ? const [Color(0x59FFFFFF), Color(0x17FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)]
+                        : const [Color(0x1FFFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
+                  ),
+                ),
+              ),
+            ),
+            if (ring)
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: r,
+                    border: Border.all(color: focused ? Colors.white : const Color(0x24FFFFFF), width: focused ? 3 : 1),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Takedown - S01E01 - Dump Truck Guy" → "Dump Truck Guy": the show and number are already on the screen.
+String tidyEpisode(String title, String show) {
+  var t = title.trim();
+  if (show.isNotEmpty && t.toLowerCase().startsWith(show.toLowerCase())) {
+    final rest = t.substring(show.length);
+    if (RegExp(r'^\s*($|[-–:·|(]|[Ss]\d{1,2}\s*[Ee]\d)').hasMatch(rest)) t = rest;
+  }
+  return t
+      .replaceFirst(RegExp(r'^[\s\-–:·|]*(\((19|20)\d\d\))?[\s\-–:·|]*'), '')
+      .replaceFirst(RegExp(r'^[Ss]\d{1,2}\s*[Ee]\d{1,4}[\s\-–:·|.]*'), '')
+      .trim();
+}
+
+/// Artwork from the big movie picture site comes in several sizes: ask for a sharp one.
+String sharp(String url, {bool wide = false}) => url.replaceFirstMapped(
+    RegExp(r'(image\.tmdb\.org/t/p/)w(\d+)(?=/)'),
+    (m) => int.parse(m[2]!) < (wide ? 1280 : 500) ? '${m[1]}${wide ? 'w1280' : 'w500'}' : m[0]!);

@@ -94,7 +94,7 @@ class _VodScreenState extends State<VodScreen> {
   bool _held = false;
 
   static const int cols = 7;
-  static const double side = 48, gap = 16;
+  static const double side = 48, gap = 20;
   double get cardW => (sw - side * 2 - gap * (cols - 1)) / cols;
   double get cardH => cardW * 1.44;
   static const double heroH = 312;
@@ -513,11 +513,16 @@ class _VodScreenState extends State<VodScreen> {
     _play(client!.movieUrl(v.id, '${md['container_extension'] ?? v.ext}'), v.title, 'Movie', key, resume ? app.vodPos(key) : 0);
   }
 
+  String _epName(Episode e) {
+    final t = tidyEpisode(e.title, sel?.title ?? '');
+    return t.isEmpty ? 'Episode ${e.number}' : t;
+  }
+
   void _playEpisode(Episode e) {
     final v = sel;
     if (v == null) return;
     final key = 'e${e.id}';
-    _play(client!.episodeUrl(e.id, e.ext), e.title.isEmpty ? 'Episode ${e.number}' : e.title, '${v.title}  ·  S${e.season} E${e.number}', key,
+    _play(client!.episodeUrl(e.id, e.ext), _epName(e), '${v.title}  ·  S${e.season} E${e.number}', key,
         app.vodPos(key));
   }
 
@@ -979,8 +984,8 @@ class _VodScreenState extends State<VodScreen> {
         right: side,
         top: 26,
         child: Row(children: [
-          Text(series ? 'TV Shows' : 'Movies', style: ts(32, w: FontWeight.w700)),
-          const SizedBox(width: 26),
+          Text(series ? 'TV Shows' : 'Movies', style: ts(44, w: FontWeight.w800, h: 1.1)),
+          const SizedBox(width: 28),
           _pill(0, [
             Text(choiceLabel, style: ts(18, w: FontWeight.w600, c: _pillInk(0))),
             const SizedBox(width: 6),
@@ -1041,12 +1046,12 @@ class _VodScreenState extends State<VodScreen> {
                     key: ValueKey(pic),
                     opacity: art != null ? .9 : .45,
                     child: Image.network(
-                      pic,
+                      sharp(pic, wide: art != null),
                       fit: BoxFit.cover,
                       width: double.infinity,
                       height: double.infinity,
                       alignment: const Alignment(0, -.4),
-                      cacheWidth: art != null ? 1000 : 400,
+                      cacheWidth: art != null ? 1280 : 500,
                       errorBuilder: (_, __, ___) => const SizedBox.expand(),
                     ),
                   ),
@@ -1056,10 +1061,10 @@ class _VodScreenState extends State<VodScreen> {
           ),
         Positioned(
           left: side,
-          top: 92,
+          top: 106,
           width: sw * .5,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(v.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(v.title.length > 34 ? 31 : 40, w: FontWeight.w700, h: 1.1)),
+            Text(v.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(v.title.length > 40 ? 25 : 30, w: FontWeight.w700, h: 1.1)),
             const SizedBox(height: 7),
             Text(_metaOf(v, inf), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, w: FontWeight.w600, c: TameText.gold)),
             const SizedBox(height: 9),
@@ -1187,21 +1192,13 @@ class _VodScreenState extends State<VodScreen> {
         ),
       );
 
-  Widget _card(VodItem v, bool f) => AnimatedScale(
-        scale: f && app.fx != 'off' ? (app.fx == 'full' ? 1.09 : 1.04) : 1,
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        child: Container(
-          foregroundDecoration: f ? BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white, width: 4)) : null,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: f ? const [BoxShadow(color: Color(0xB3000000), blurRadius: 24, offset: Offset(0, 10))] : null,
-          ),
-          child: ClipRRect(borderRadius: BorderRadius.circular(12), child: _poster(v)),
-        ),
+  Widget _card(VodItem v, bool f) => Lift3D(
+        focused: f,
+        grow: app.fx == 'off' ? 1 : (app.fx == 'full' ? 1.12 : 1.07),
+        child: _poster(v),
       );
 
-  Widget _poster(VodItem v, {double fontSize = 17}) {
+  Widget _poster(VodItem v, {double fontSize = 17, int px = 400}) {
     final fallback = Container(
       color: Color.alphaBlend(const Color(0x1FFFFFFF), look.base),
       alignment: Alignment.center,
@@ -1212,9 +1209,9 @@ class _VodScreenState extends State<VodScreen> {
     if (p == null) return fallback;
     // decode posters at the size they're shown (much faster than full-size artwork), fade in when ready
     return Image.network(
-      p,
+      sharp(p),
       fit: BoxFit.cover,
-      cacheWidth: 360,
+      cacheWidth: px,
       width: double.infinity,
       height: double.infinity,
       filterQuality: FilterQuality.medium,
@@ -1223,12 +1220,19 @@ class _VodScreenState extends State<VodScreen> {
     );
   }
 
+  /// How wide "Movies" or "TV Shows" is, so the drop-down opens right under its button.
+  double get _titleW => (TextPainter(
+        text: TextSpan(text: series ? 'TV Shows' : 'Movies', style: ts(44, w: FontWeight.w800, h: 1.1)),
+        textDirection: TextDirection.ltr,
+      )..layout())
+          .width;
+
   Widget _menu() {
     final l = _choices;
-    final h = math.min(l.length * _menuRow + 20, sh - 78 - 24);
+    final h = math.min(l.length * _menuRow + 20, sh - 84 - 24);
     return Positioned(
-      left: side + (series ? 150 : 124),
-      top: 78,
+      left: side + _titleW + 28,
+      top: 84,
       width: 310,
       height: h,
       child: Container(
@@ -1283,8 +1287,8 @@ class _VodScreenState extends State<VodScreen> {
           top: 26,
           height: 48,
           child: Row(children: [
-            Text(series ? 'TV Shows' : 'Movies', style: ts(32, w: FontWeight.w700)),
-            const SizedBox(width: 26),
+            Text(series ? 'TV Shows' : 'Movies', style: ts(44, w: FontWeight.w800, h: 1.1)),
+            const SizedBox(width: 28),
             SizedBox(
               width: 380,
               child: TextField(
@@ -1392,7 +1396,7 @@ class _VodScreenState extends State<VodScreen> {
               borderRadius: BorderRadius.circular(16),
               boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 34, offset: Offset(0, 16))],
             ),
-            child: ClipRRect(borderRadius: BorderRadius.circular(16), child: _poster(v, fontSize: 24)),
+            child: ClipRRect(borderRadius: BorderRadius.circular(16), child: _poster(v, fontSize: 24, px: 600)),
           ),
         ),
         Positioned(
@@ -1482,7 +1486,7 @@ class _VodScreenState extends State<VodScreen> {
                       child: Row(children: [
                         SizedBox(width: 46, child: Text('${e.number}', style: ts(17, w: FontWeight.w700, c: f ? TameText.inkOnWhite : TameText.gold))),
                         Expanded(
-                          child: Text(e.title.isEmpty ? 'Episode ${e.number}' : e.title,
+                          child: Text(_epName(e),
                               maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, w: FontWeight.w600, c: f ? TameText.inkOnWhite : Colors.white)),
                         ),
                         if (at > 30) Text('  Resume ${hms(Duration(seconds: at))}', style: ts(14, c: soft)),
