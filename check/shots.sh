@@ -12,12 +12,5 @@ d(){ for k in $(seq $1); do xdotool key Down; sleep .25; done; }
 xdotool key m; sleep .8; for k in 1 2 3 4 5; do xdotool key Up; sleep .3; done
 xdotool key Return; sleep .8; shot 1-settings
 xdotool key Up; sleep .5; xdotool key Return; sleep .8; shot 2-advanced
-d 5; shot 3-advanced-2
-for k in 1 2 3 4 5 6; do xdotool key Up; sleep .25; done; shot 4-clear
-xdotool key Return; shot 5-sure; xdotool key Return; shot 6-kept
-xdotool key Return; sleep .5; xdotool key Right; sleep .3; xdotool key Return; shot 7-cleared
-xdotool key Escape; sleep .4; xdotool key Escape; sleep .4
-while [ $(( $(date +%s) - T0 )) -lt 126 ]; do sleep 1; done; shot 8-remind
-xdotool key Right; sleep .3; shot 9-snooze; xdotool key Return; sleep .3; shot 91-after
-xdotool key Escape; sleep .3; xdotool key m; sleep .8; xdotool key Down; sleep .3; xdotool key Down; sleep .4; xdotool key Return; shot 92-guide
+d 5; xdotool key Return; sleep .8; xdotool key Down; sleep .3; xdotool key Return; shot 3-az; xdotool key Escape; sleep .4; xdotool key Escape; sleep .4; xdotool key Escape; shot 4-az-guide
 pkill tame_player; sleep 1
