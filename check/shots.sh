@@ -8,9 +8,9 @@ cd "$GITHUB_WORKSPACE"
 sleep 22
 W=$(xdotool search --onlyvisible --class tame | tail -1); [ -z "$W" ] && { xwininfo -root -tree; exit 1; }; xdotool windowmove $W 0 0; xdotool windowsize $W 1920 1080; sleep 6; xdotool windowmove $W 0 0; xdotool windowfocus $W; sleep 2
 shot(){ sleep 1.5; import -window root -crop 1920x1080+1+20 +repage /tmp/shots/$S-$1.png; }
-shot 1-start
-xdotool key m; sleep 1; shot 2-menu-top
-for k in 1 2 3 4 5; do xdotool key Down; sleep .3; done; shot 3-menu-premium; xdotool key Return; shot 4-premium
-xdotool key m; sleep .8; xdotool key Down; sleep .3; xdotool key Down; sleep .3; xdotool key Return; sleep .8; for k in 1 2 3; do xdotool key Down; sleep .3; done; shot 5-settings
-xdotool key Return; sleep .5; for k in 1 2 3 4 5; do xdotool key Down; sleep .3; done; xdotool key Return; shot 6-bronze
+xdotool key m; sleep .8; for k in 1 2 3 4; do xdotool key Down; sleep .4; done; xdotool key Return; sleep .8; xdotool key Down; sleep .3; xdotool key Down; shot 1-demo-row3
+xdotool key m; sleep 1.2; xdotool key Down; sleep .09; import -window root -crop 1920x1080+1+20 +repage /tmp/shots/$S-2-dot-instant.png; shot 3-premium
+xdotool key Down; sleep .3; xdotool key Down; shot 4-on-settings
+xdotool key Return; shot 5-settings-open
+xdotool key Escape; shot 6-closed
 pkill tame_player; sleep 1
