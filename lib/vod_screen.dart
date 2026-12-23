@@ -404,7 +404,9 @@ class _VodScreenState extends State<VodScreen> {
 
   // ---------------------------------------------------------------- details
 
-  Future<void> _openDetail(VodItem v) async {
+  void _openDetail(VodItem v) => unawaited(_showDetail(v));
+
+  Future<void> _showDetail(VodItem v) async {
     setState(() {
       _detailFrom = zone == 'search' ? 'search' : 'rows';
       sel = v;
