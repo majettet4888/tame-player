@@ -7,10 +7,15 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 adb logcat -c
 adb shell am start -n $P/.MainActivity
 s 1-intro 5; sleep 18; s 2-guide
-adb shell getevent -lt > $O/inputs.txt & 
-ev(){ adb emu event send EV_KEY:$1:$2 EV_SYN:0:0 > /dev/null; }
+adb shell getevent -lt > $O/inputs.txt &
+G=$!
+# a pretend remote plugged into the device
+mkfifo /tmp/rc; (adb shell uinput - < /tmp/rc > $O/uinput.txt 2>&1 &); exec 7> /tmp/rc
+echo '{"id":1,"command":"register","name":"Test Remote","vid":6421,"pid":9999,"bus":"usb","configuration":[{"type":100,"data":[1]},{"type":101,"data":[28,103,105,106,108,158]}]}' >&7; sleep 3
+c(){ case $1 in KEY_RIGHT) echo 106;; KEY_BACK) echo 158;; KEY_ENTER) echo 28;; esac; }
+ev(){ echo "{\"id\":1,\"command\":\"inject\",\"events\":[1,$(c $1),$2,0,0,0]}" >&7; }
 hold(){ ev $1 1; sleep 1.4; ev $1 0; sleep .6; }
-wheel(){ for x in $(seq 14); do ev $1 1; ev $1 0; done; sleep .6; }
+wheel(){ for x in $(seq 14); do ev $1 1; ev $1 0; echo '{"id":1,"command":"delay","duration":70}' >&7; done; sleep 1.6; }
 k 20 19; k 19 20; k 20 19
 hold KEY_RIGHT; s 3-hold-right; k 4; s 4-closed
 wheel KEY_RIGHT; s 5-wheel-right; k 4
@@ -18,5 +23,5 @@ ev KEY_RIGHT 1; ev KEY_RIGHT 0; sleep .5; ev KEY_RIGHT 1; ev KEY_RIGHT 0; s 6-tw
 hold KEY_BACK; s 7-hold-back 1; k 4; s 8-guide
 hold KEY_ENTER; s 9-hold-ok; k 4
 hold KEY_RIGHT; k 20 20; k 23; s 10-remote; hold KEY_RIGHT; s 11-remote-right 1; wheel KEY_RIGHT; s 12-remote-wheel 1; k 4; k 4; s 13-guide
-kill %1
+kill $G; exec 7>&-
 adb logcat -d | grep -iE "flutter|tame|AndroidRuntime" | tail -150 > $O/logcat.txt
