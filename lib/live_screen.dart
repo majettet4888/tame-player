@@ -211,6 +211,19 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   bool _hadFullGuide = false;
+  String? _seenSort;
+
+  /// Channel order changes the guide right away, and you stay on the same channel.
+  void _resort() {
+    final id = cur?.id;
+    final i = allCats.indexWhere((c) => c.id == _catId);
+    if (i < 0) return;
+    list = app.listFor(allCats[i]);
+    final at = list.indexWhere((c) => c.id == id);
+    row = at < 0 ? 0 : at;
+    top = row - 1;
+    _fixTop();
+  }
 
   void _onApp() {
     if (!mounted) return;
@@ -220,6 +233,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         WidgetsBinding.instance.addPostFrameCallback((_) => _onInputChanged(_inputCtl.text));
       }
     }
+    final sort = app.opt('sort', 'provider');
+    if (_seenSort != null && _seenSort != sort) _resort();
+    _seenSort = sort;
     if (!identical(app.channels, _seen)) {
       _seen = app.channels;
       if (app.channels.isEmpty) {
@@ -589,19 +605,41 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     app.setOpt(key, n);
   }
 
-  _SetItem _choice(String label, String key, String def, Map<String, String> opts, {String note = '', bool engine = false}) {
+  _SetItem _choice(String label, String key, String def, Map<String, String> opts, {String note = '', bool engine = false, bool reopen = false}) {
+    void apply() {
+      if (engine) _applyPlayerProps();
+      if (reopen && playingId != null) {
+        // the channel starts again so the change works right away
+        _retries = 0;
+        _triedAlt = false;
+        _applyPlayerProps().then((_) {
+          if (mounted && playingId != null) _open();
+        });
+      }
+    }
+
     final v = opts[app.opt(key, def)] ?? opts.values.first;
     return _SetItem(label, note.isEmpty ? v : '$v  ($note)', (d) {
       _cycle(key, def, opts.keys.toList(), d);
-      if (engine) _applyPlayerProps();
+      apply();
     },
         // two choices just switch; more than two open a list
         open: opts.length < 3
             ? null
             : () => _openPick(label, opts, () => app.opt(key, def), (k) {
                   app.setOpt(key, k);
-                  if (engine) _applyPlayerProps();
+                  apply();
                 }));
+  }
+
+  int _mainIdx = 1; // the row to come back to on the main settings page
+  void _openPage(String page) {
+    setState(() {
+      _mainIdx = setIdx;
+      setPage = page;
+      setIdx = 1;
+    });
+    _scrollSettings();
   }
 
   // a list of choices for one setting: OK picks the one you're on and stays here; BACK returns to the settings
@@ -610,6 +648,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Map<String, String> _pickOpts = const {};
   String Function() _pickCur = () => '';
   void Function(String) _pickSet = (_) {};
+
+  /// While you pick a picture shape, the preview slides out from under the settings so you can see it change.
+  bool get _picking => area == Area.settings && setPage == 'pick' && _pickTitle.endsWith(' picture') && !_isFull;
+  bool get _pickingFull => _picking && _pickTitle.startsWith('Full');
+  double get _pvShift => _picking ? 460 * _panelK + 24 - _previewRight : 0;
 
   void _openPick(String title, Map<String, String> opts, String Function() cur, void Function(String) set) {
     setState(() {
@@ -641,6 +684,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         return [
           for (final e in _pickOpts.entries)
             _SetItem(e.value, e.key == _pickCur() ? '✓' : '', (d) => _pickSet(e.key), button: true),
+          if (_picking) _SetItem.note('Watch the preview change as you pick. If the channel already fills the box, some of these look the same.'),
         ];
       case 'show':
         {
@@ -809,7 +853,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   List<_SetItem> get _settings {
-    if (setPage != 'main' && setPage != 'groups') return _pageItems();
+    if (setPage != 'main' && setPage != 'groups' && setPage != 'advanced') return _pageItems();
     if (setPage == 'groups') {
       return [
         _SetItem.header('Show or hide groups  ·  hidden groups also leave All Channels'),
@@ -817,14 +861,53 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           _SetItem(c.name, app.hiddenGroups.contains(c.id) ? 'Hidden' : 'Shown', (d) => app.toggleHidden(c.id)),
       ];
     }
-    const fxs = ['subtle', 'full', 'off'];
-    const fxNames = {'subtle': 'Subtle', 'full': 'Full', 'off': 'Off'};
-    final info = app.info;
-    final sh = app.shiftHours;
-    final exp = info?.expires;
-    return [
-      _SetItem.header('General'),
-      _choice('When the app opens', 'start', 'last', const {'last': 'Last channel', 'guide': 'Guide only'}),
+    if (setPage == 'advanced') {
+      const fxs = ['subtle', 'full', 'off'];
+      const fxNames = {'subtle': 'A little', 'full': 'A lot', 'off': 'No'};
+      final sh = app.shiftHours;
+      return [
+      _SetItem.header('Picture'),
+      _choice('Preview picture', 'pvfit', 'fill', const {'fill': 'Fill', 'zoom': 'Movie zoom (no bars)', 'fit': 'Fit'}),
+      _choice('Full-screen picture', 'fsfit', 'fit', const {'fit': 'Fit', 'fill': 'Fill (zoom)', 'movie': 'Movie zoom (no bars)', 'stretch': 'Stretch'}),
+      _choice('TV color correction', 'tvcolor', _tvColorDef, const {'on': 'On (for TVs)', 'off': 'Off (true colors)'}),
+      _choice('Buffer size', 'buf', 'normal', const {'normal': 'Normal', 'large': 'Large', 'xl': 'Extra large'}, note: 'restart'),
+      _choice('Hardware decoding', 'hw', 'on', const {'on': 'On', 'off': 'Off'}, note: 'after restart'),
+      if (Platform.isAndroid)
+        _choice('Video output', 'vout', 'fast', const {'fast': 'Fast (TV boxes)', 'compat': 'Compatible'},
+            note: 'after restart'),
+      _choice('Deinterlace', 'deint', 'no', const {'no': 'Off', 'yes': 'On'}, engine: true),
+      _choice('Buffer ahead', 'ahead', '30',
+          const {'10': '10 sec', '30': '30 sec', '60': '60 sec', '120': '2 min'},
+          engine: true),
+      _SetItem.header('Sound'),
+      _choice('Audio language', 'alang', 'eng,en',
+          const {'eng,en': 'English', 'spa,es': 'Spanish', 'fre,fra,fr': 'French', 'por,pt': 'Portuguese', '': 'Default'},
+          engine: true),
+      _choice('Subtitles', 'subs', 'no', const {'no': 'Off', 'auto': 'On'}, engine: true),
+      _SetItem.header('Guide'),
+      _choice('Channel order', 'sort', 'provider', const {'provider': 'By number', 'az': 'A to Z'}),
+      _choice('Guide shows', 'days', '2', const {'1': '1 day', '2': '2 days', '3': '3 days', '5': '5 days', '7': '7 days'}),
+      _SetItem('Reload the TV guide', '', (d) {
+        app.refreshGuide();
+        _toast('TV guide reloading');
+      }, button: true),
+      _SetItem('Guide time shift', sh == 0 ? 'None' : '${sh > 0 ? '+' : ''}$sh h', (d) {
+        final n = clampI(sh + (d < 0 ? -1 : 1), -12, 12);
+        app.setOpt('shift', '$n');
+      }),
+      _SetItem.header('Connection'),
+      _choice('Auto-reconnect', 'reconnect', 'on', const {'on': 'On', 'off': 'Off'}),
+      _choice('Slow-server timeout', 'timeout', '20', const {'10': '10 sec', '20': '20 sec', '40': '40 sec'}, reopen: true),
+      _choice('Stream format', 'fmt', 'auto', const {'auto': 'Auto', 'ts': 'TS', 'hls': 'HLS'}, reopen: true),
+      _choice('Identify as', 'ua', 'tame', const {'tame': 'Tame Player', 'vlc': 'VLC'}, reopen: true),
+      _SetItem.header('Small display choices'),
+      _choice('Channel numbers', 'nums', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
+      _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
+      _choice('Times in guide boxes', 'celltimes', 'on', const {'on': 'Show', 'off': 'Hide'}),
+      _SetItem('Time format', app.use24 ? '24-hour' : '12-hour', (d) => app.setUse24(!app.use24)),
+      _choice('Info bar stays for', 'osd', '5', const {'3': '3 sec', '5': '5 sec', '8': '8 sec', '15': '15 sec'}),
+      _SetItem('Movie posters grow', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3]),
+          open: () => _openPick('Movie posters grow', fxNames, () => app.fx, app.setFx)),
       _SetItem('Intro sound', const {'streaming': 'Streaming', 'off': 'Off'}[app.opt('introsound', 'cinematic')] ?? 'Cinematic', (d) {
         _cycle('introsound', 'cinematic', const ['cinematic', 'streaming', 'off'], d);
         final w = app.opt('introsound', 'cinematic');
@@ -842,64 +925,77 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 p.open(Media('asset:///assets/intro_$k.wav'));
                 Future.delayed(const Duration(seconds: 4), p.dispose);
               })),
-      _SetItem('Time format', app.use24 ? '24-hour' : '12-hour', (d) => app.setUse24(!app.use24)),
-      _SetItem.header('Appearance'),
+      _SetItem.header('Clear'),
+      _SetItem('Clear recently watched', '${app.recent.length} channels', (d) {
+        app.clearRecent();
+        _toast('Recently watched cleared');
+      }, button: true),
+      _SetItem('Clear favorites', '${app.favs.length} saved', (d) {
+        app.clearFavs();
+        _toast('Favorites cleared');
+      }, button: true),
+      ];
+    }
+    final info = app.info;
+    final exp = info?.expires;
+    return [
+      _SetItem.header('Look'),
+      _choice('Guide text size', 'guidesize', _defSize,
+          const {'small': 'Small', 'medium': 'Medium', 'large': 'Large', 'xl': 'Extra large'}),
       _choice('Color theme', 'guideLook', 'cocoa', {
         for (final entry in TameLook.byId.entries) entry.key: entry.value.name,
       }),
-      _choice('TV color correction', 'tvcolor', _tvColorDef, const {'on': 'On (for TVs)', 'off': 'Off (true colors)'}),
-      _SetItem('Focus effect', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3]),
-          open: () => _openPick('Focus effect', fxNames, () => app.fx, app.setFx)),
-      _choice('Channel numbers', 'nums', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
-      _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
-      _choice('Times in guide boxes', 'celltimes', 'on', const {'on': 'Show', 'off': 'Hide'}),
-      _choice('Guide text size', 'guidesize', _defSize,
-          const {'small': 'Small', 'medium': 'Medium', 'large': 'Large', 'xl': 'Extra large'}),
-      _choice('Preview picture', 'pvfit', 'fill', const {'fill': 'Fill', 'zoom': 'Movie zoom (no bars)', 'fit': 'Fit'}),
-      _SetItem.header('TV guide'),
-      _SetItem('Guide time shift', sh == 0 ? 'None' : '${sh > 0 ? '+' : ''}$sh h', (d) {
-        final n = clampI(sh + (d < 0 ? -1 : 1), -12, 12);
-        app.setOpt('shift', '$n');
-      }),
-      _SetItem('Show or hide groups', '${app.hiddenGroups.length} hidden  ›', (d) {
-        setState(() {
-          setPage = 'groups';
-          setIdx = 1;
-        });
-      }, button: true),
-      _choice('Guide shows', 'days', '2', const {'1': '1 day', '2': '2 days', '3': '3 days', '5': '5 days', '7': '7 days'}),
-      _SetItem('Reload the TV guide', '', (d) {
-        app.refreshGuide();
-        _toast('TV guide reloading');
-      }, button: true),
       _SetItem.header('Channels'),
-      _choice('Channel order', 'sort', 'provider', const {'provider': 'Provider', 'number': 'By number', 'az': 'A to Z'}),
-      _SetItem('Hidden channels', '${app.hiddenCh.length} hidden  ›', (d) => setState(() {
-            setPage = 'hiddench';
-            setIdx = 1;
-          }), button: true),
+      _SetItem('Show or hide groups', '${app.hiddenGroups.length} hidden  ›', (d) {
+        _openPage('groups');
+      }, button: true),
+      _SetItem('Hidden channels', '${app.hiddenCh.length} hidden  ›', (d) => _openPage('hiddench'), button: true),
       _SetItem.note('Tip: hold OK (or right-click) on a channel to favorite, rename, hide or lock it.'),
-      _SetItem.header('Player'),
-      _choice('Buffer ahead', 'ahead', '30',
-          const {'10': '10 sec', '30': '30 sec', '60': '60 sec', '120': '2 min'},
-          engine: true),
-      _choice('Auto-reconnect', 'reconnect', 'on', const {'on': 'On', 'off': 'Off'}),
-      _choice('Slow-server timeout', 'timeout', '20', const {'10': '10 sec', '20': '20 sec', '40': '40 sec'}, engine: true),
-      _choice('Stream format', 'fmt', 'auto', const {'auto': 'Auto', 'ts': 'TS', 'hls': 'HLS'}),
-      _choice('Full-screen picture', 'fsfit', 'fit', const {'fit': 'Fit', 'fill': 'Fill (zoom)', 'movie': 'Movie zoom (no bars)', 'stretch': 'Stretch'}),
-      _choice('Info bar stays for', 'osd', '5', const {'3': '3 sec', '5': '5 sec', '8': '8 sec', '15': '15 sec'}),
-      _choice('Buffer size', 'buf', 'normal', const {'normal': 'Normal', 'large': 'Large', 'xl': 'Extra large'}, note: 'restart'),
-      _choice('Hardware decoding', 'hw', 'on', const {'on': 'On', 'off': 'Off'}, note: 'after restart'),
-      if (Platform.isAndroid)
-        _choice('Video output', 'vout', 'fast', const {'fast': 'Fast (TV boxes)', 'compat': 'Compatible'},
-            note: 'after restart'),
-      _choice('Deinterlace', 'deint', 'no', const {'no': 'Off', 'yes': 'On'}, engine: true),
-      _choice('Audio language', 'alang', 'eng,en',
-          const {'eng,en': 'English', 'spa,es': 'Spanish', 'fre,fra,fr': 'French', 'por,pt': 'Portuguese', '': 'Default'},
-          engine: true),
-      _choice('Subtitles', 'subs', 'no', const {'no': 'Off', 'auto': 'On'}, engine: true),
-      _choice('Identify as', 'ua', 'tame', const {'tame': 'Tame Player', 'vlc': 'VLC'}, engine: true),
-      _SetItem.note('Tip: while watching, press ☰ / M (or hold OK) for audio, subtitles and picture.'),
+      _SetItem.header('Starting up'),
+      _choice('When the app opens', 'start', 'last', const {'last': 'Last channel', 'guide': 'Guide only'}),
+      _SetItem.header('Reminders'),
+      _choice('Remind me', 'remindlead', '1',
+          const {'1': 'At start', '2': '2 min early', '5': '5 min early', '10': '10 min early'}),
+      _choice('When a reminder goes off', 'remindauto', 'switch', const {'switch': 'Switch to it', 'ask': 'Just remind me'}),
+      _SetItem('Upcoming reminders', '${app.reminders.length}  ›', (d) => _openPage('reminders'), button: true),
+      _SetItem.header('Parental control'),
+      _SetItem(app.opt('pin', '').isEmpty ? 'Set a 4-digit PIN' : 'Change the PIN', '', (d) {
+        void go() {
+          setState(() => area = Area.guide);
+          _openInput('setpin');
+        }
+        if (app.opt('pin', '').isEmpty || _unlocked) {
+          go();
+        } else {
+          _askPin(go);
+        }
+      }, button: true),
+      if (app.opt('pin', '').isNotEmpty)
+        _SetItem('Locked groups', '${app.lockedGroups.length} locked  ›', (d) {
+          void go() => setState(() {
+                area = Area.settings;
+                _mainIdx = setIdx;
+                setPage = 'locks';
+                setIdx = 1;
+              });
+          if (_unlocked) {
+            go();
+          } else {
+            _askPin(go);
+          }
+        }, button: true),
+      if (app.opt('pin', '').isNotEmpty)
+        _SetItem('Remove the PIN', '', (d) {
+          void go() {
+            app.setOpt('pin', '');
+            _toast('PIN removed');
+          }
+          if (_unlocked) {
+            go();
+          } else {
+            _askPin(go);
+          }
+        }, button: true),
       _SetItem.header('Subscriptions'),
       for (var i = 0; i < app.accounts.length; i++)
         _SetItem(
@@ -935,60 +1031,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         player.stop();
         app.removeActive();
       }, button: true),
-      _SetItem.header('Parental control'),
-      _SetItem(app.opt('pin', '').isEmpty ? 'Set a 4-digit PIN' : 'Change the PIN', '', (d) {
-        void go() {
-          setState(() => area = Area.guide);
-          _openInput('setpin');
-        }
-        if (app.opt('pin', '').isEmpty || _unlocked) {
-          go();
-        } else {
-          _askPin(go);
-        }
-      }, button: true),
-      if (app.opt('pin', '').isNotEmpty)
-        _SetItem('Locked groups', '${app.lockedGroups.length} locked  ›', (d) {
-          void go() => setState(() {
-                area = Area.settings;
-                setPage = 'locks';
-                setIdx = 1;
-              });
-          if (_unlocked) {
-            go();
-          } else {
-            _askPin(go);
-          }
-        }, button: true),
-      if (app.opt('pin', '').isNotEmpty)
-        _SetItem('Remove the PIN', '', (d) {
-          void go() {
-            app.setOpt('pin', '');
-            _toast('PIN removed');
-          }
-          if (_unlocked) {
-            go();
-          } else {
-            _askPin(go);
-          }
-        }, button: true),
-      _SetItem.header('Reminders'),
-      _choice('Remind me', 'remindlead', '1',
-          const {'1': 'At start', '2': '2 min early', '5': '5 min early', '10': '10 min early'}),
-      _choice('When a reminder goes off', 'remindauto', 'switch', const {'switch': 'Switch to it', 'ask': 'Just remind me'}),
-      _SetItem('Upcoming reminders', '${app.reminders.length}  ›', (d) => setState(() {
-            setPage = 'reminders';
-            setIdx = 1;
-          }), button: true),
-      _SetItem('Clear recently watched', '${app.recent.length} channels', (d) {
-        app.clearRecent();
-        _toast('Recently watched cleared');
-      }, button: true),
-      _SetItem.header('Favorites'),
-      _SetItem('Clear favorites', '${app.favs.length} saved', (d) {
-        app.clearFavs();
-        _toast('Favorites cleared');
-      }, button: true),
       _SetItem.header('About'),
       _SetItem(
         _upd == null
@@ -1002,6 +1044,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       ),
       _SetItem('Tame Player 0.1 · build $kBuild', exp == null ? '' : 'Subscription ends ${exp.month}/${exp.day}/${exp.year}', null,
           button: true),
+      _SetItem('Advanced settings', '›', (d) => _openPage('advanced'), button: true),
     ];
   }
 
@@ -1069,6 +1112,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         area = Area.settings;
         setPage = 'main';
         setIdx = 1;
+        _mainIdx = 1;
       });
 
   void _openPanel(String page, {Channel? ch, Program? prog}) => setState(() {
@@ -1761,11 +1805,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             setIdx = _pickBackIdx;
           });
           _scrollSettings();
-        } else if (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders') {
+        } else if (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders' || setPage == 'advanced') {
           setState(() {
             setPage = 'main';
-            setIdx = 1;
+            setIdx = _mainIdx;
           });
+          _scrollSettings();
         } else {
           _closeSettings();
         }
@@ -2108,7 +2153,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return Positioned(
       left: _infoLeft,
       top: 23,
-      right: _previewRight + _previewWidth + 32,
+      right: _previewRight + _previewWidth + 32 + _pvShift,
       height: _guideHeroHeight - 44,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -2822,7 +2867,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
-      left: full ? 0 : sw - _previewRight - _previewWidth,
+      left: full ? 0 : sw - _previewRight - _previewWidth - _pvShift,
       top: full ? 0 : 18,
       width: full ? sw : _previewWidth,
       height: full ? sh : _previewHeight,
@@ -2850,12 +2895,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             child: Stack(fit: StackFit.expand, children: [
               Transform.scale(
                 // "Zoom" hides black bars that are built into widescreen movies
-                scale: (full ? app.opt('fsfit', 'fit') == 'movie' : app.opt('pvfit', 'fill') == 'zoom') ? 1.34 : 1,
+                scale: (full || _pickingFull ? app.opt('fsfit', 'fit') == 'movie' : app.opt('pvfit', 'fill') == 'zoom') ? 1.34 : 1,
                 child: Video(
                   controller: vc,
                   controls: NoVideoControls,
                   fill: Colors.black,
-                  fit: full
+                  fit: full || _pickingFull
                       ? const {'fill': BoxFit.cover, 'movie': BoxFit.cover, 'stretch': BoxFit.fill}[app.opt('fsfit', 'fit')] ?? BoxFit.contain
                       : (app.opt('pvfit', 'fill') == 'fit' ? BoxFit.contain : BoxFit.cover),
                 ),
@@ -3130,6 +3175,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   child: Text(
                     {
                           'pick': _pickTitle,
+                          'advanced': 'Advanced settings',
                           'groups': 'Settings › Groups',
                           'hiddench': 'Settings › Hidden channels',
                           'locks': 'Settings › Locked groups',
@@ -3192,7 +3238,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 Padding(
                   padding: const EdgeInsets.fromLTRB(30, 10, 30, 0),
                   child: Text(
-                    (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders')
+                    (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders' || setPage == 'advanced')
                         ? 'OK to change · BACK to go back'
                         : setPage == 'pick'
                             ? 'OK to pick · BACK to go back'
