@@ -19,4 +19,5 @@ xdotool key Return; sleep .5; xdotool key Right; sleep .3; xdotool key Return; s
 xdotool key Escape; sleep .4; xdotool key Escape; sleep .4
 while [ $(( $(date +%s) - T0 )) -lt 126 ]; do sleep 1; done; shot 8-remind
 xdotool key Right; sleep .3; shot 9-snooze; xdotool key Return; sleep .3; shot 91-after
+xdotool key Escape; sleep .3; xdotool key m; sleep .8; xdotool key Down; sleep .3; xdotool key Down; sleep .4; xdotool key Return; shot 92-guide
 pkill tame_player; sleep 1
