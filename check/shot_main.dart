@@ -15,7 +15,7 @@ Future<void> main() async {
   FlutterSecureStorage.setMockInitialValues({});
   final app = AppState();
   await app.load();
-  app.accounts = [Account(name: 'Subscription 1', server: 'http://127.0.0.1:8099', user: 'x', pass: 'x')];
+  app.accounts = [Account(name: 'Subscription 1', server: 'http://${const String.fromEnvironment('HOST', defaultValue: '127.0.0.1')}:8099', user: 'x', pass: 'x')];
   app.openAccount(0).then((_) {
     app.favs.addAll({101, 103});
     app.reminders = [{'ch': 105, 'start': DateTime.now().add(const Duration(seconds: int.fromEnvironment('REMIND', defaultValue: 100000))).millisecondsSinceEpoch, 'title': 'Champs 2022'}];

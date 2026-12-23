@@ -5,7 +5,7 @@ from urllib.parse import urlparse,parse_qs
 D='/tmp/media'; os.makedirs(D,exist_ok=True)
 def ff(*a): subprocess.run(['ffmpeg','-y','-loglevel','error',*a],check=True)
 if not os.path.exists(D+'/wide.ts'):
-    ff('-f','lavfi','-i','testsrc2=s=1280x720:r=30','-f','lavfi','-i','sine=440','-t','120','-c:v','libx264','-preset','ultrafast','-g','30','-pix_fmt','yuv420p','-c:a','aac',D+'/wide.ts')
+    ff('-f','lavfi','-i','testsrc2=s=1280x720:r=30','-f','lavfi','-i','sine=440','-f','lavfi','-i','sine=880','-map','0:v','-map','1:a','-map','2:a','-metadata:s:a:0','language=eng','-metadata:s:a:1','language=spa','-t','120','-c:v','libx264','-preset','ultrafast','-g','30','-pix_fmt','yuv420p','-c:a','aac',D+'/wide.ts')
     ff('-f','lavfi','-i','testsrc2=s=640x480:r=30','-f','lavfi','-i','sine=300','-t','120','-c:v','libx264','-preset','ultrafast','-g','30','-pix_fmt','yuv420p','-c:a','aac',D+'/square.ts')
     ff('-i',D+'/wide.ts','-c','copy','-t','90',D+'/movie.mp4')
 now=int(time.time()); h=now-now%1800

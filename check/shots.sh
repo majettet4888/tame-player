@@ -10,27 +10,51 @@ hold(){ xdotool keydown $1; sleep 1; xdotool keyup $1; sleep .5; }
 menu(){ xdotool key m; sleep .8; }
 # the intro, frame by frame
 $APP > /tmp/shots/app-intro.log 2>&1 & 
-sleep 1.2; for i in $(seq -w 1 26); do import -window root -resize 640x /tmp/intro/$i.png; sleep .12; done
+sleep 1.2; for i in $(seq -w 1 34); do import -window root -resize 640x /tmp/intro/$i.png; sleep .12; done
 montage /tmp/intro/*.png -tile 5x -geometry +3+3 /tmp/shots/00-intro.png; pkill tame_player; sleep 1
-$APP > /tmp/shots/app-$S.log 2>&1 &
+
+if true; then $APP > /tmp/shots/app-$S.log 2>&1 &
 sleep 14; place 3
-# side panel and guide
-menu; shot 01-side-panel; n 4 Down; shot 02-side-us; k Return; shot 03-us-guide 3
-n 4 Down; shot 04-no-listings; n 4 Up; k Return; shot 05-fullscreen 3; k BackSpace; sleep 1
-menu; k Down; k Return; shot 06-nhl
-hold Right; shot 07-hold-right; k Return; sleep .5; shot 08-settings; k BackSpace; k BackSpace; sleep .5
-menu; k Up; k Return; sleep .5; k Right Right; shot 09-later; hold Return; shot 10-options-bar; k BackSpace; sleep .5; k BackSpace; sleep .5
-# reminder is due about a minute after start
-for i in $(seq 40); do sleep 1; done; shot 11-reminder; k BackSpace; sleep .5
-k f; shot 12-bubble .6; k f; sleep 3
-k s; sleep .8; xdotool type --delay 90 champs; shot 13-guide-search; k Escape; sleep .5
+# reminder: due about 20 s after start, handled first
+sleep 14; shot 11-reminder; k Right; shot 11b-snooze .5; k BackSpace; sleep .5
 # movies
-menu; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do :; done; n 7 Up; k Return; shot 20-movies 6
-k Down; k Right Right; shot 21-movies-row2 2; k BackSpace; shot 22-top; k Return; shot 23-drop; n 3 Down; k Return; shot 24-newrel 3; n 2 Down; shot 25-newrel-down
-k BackSpace; k Right; k Return; sleep .8; xdotool type --delay 90 harbor; shot 26-search 2; k Down; sleep .5; k Right; shot 27-results; k Return; shot 28-movie 3
-k Return; shot 29-movie-playing 8; k Right; sleep 2; k BackSpace; shot 30-resume 2; k Right Right; k Return; shot 31-mylist; k BackSpace; sleep .4; k BackSpace; sleep .5; k Left; k Return; k Home; n 3 Up; sleep .3; shot 32-drop-again; k BackSpace; sleep .4; k BackSpace; sleep 1.2
+menu; n 3 Up; k Return; sleep 5; k BackSpace; k Right; k Return; sleep .8; xdotool type --delay 90 harbor; sleep 1; k Down; sleep .5; k Return; sleep 2; k Return; shot 29-movie-playing 2; k Right Right Right Right; shot 29b-movie 3; k BackSpace; shot 30-resume 2; k Return; shot 30b-resumed 3; k BackSpace; sleep 1; k BackSpace; k BackSpace; sleep .5; shot 32-continue; k BackSpace; sleep 1.2
 # shows
-shot 33-back-guide; menu; n 6 Up; k Return; shot 40-shows 5; k BackSpace; k Return; shot 41-shows-drop; k Up; shot 42-shows-networks-row; k Return; shot 43-networks; n 3 Down; k Return; shot 44-network 3; k Return; shot 45-show 3; k Return; shot 46-episode 7; k BackSpace; sleep 1; k BackSpace; sleep .5; k BackSpace; sleep .4; k BackSpace; sleep 1
-menu; n 5 Up; k Return; shot 50-apps; k Right Down; shot 51-apps2; k Return; shot 52-apps-missing; k BackSpace; sleep 1; shot 53-end 3
-grep -n -i -A8 "exception\|error" /tmp/shots/app-$S.log | head -60
+shot 33-back-guide; menu; n 2 Up; k Return; shot 40-shows 5; k BackSpace; k Return; shot 41-shows-drop; k Up; shot 42-shows-networks-row; k Return; shot 43-networks; n 3 Down; k Return; shot 44-network 3; k Return; shot 45-show 3; k Return; shot 46-episode 5; k BackSpace; sleep 1; k BackSpace; sleep .5; k BackSpace; sleep .4; k BackSpace; sleep 1.2; shot 47-guide
+# hold OK on a poster adds it to My List
+k Return; shot 48-osd 2; k BackSpace; sleep .8
+# ---- every setting. Settings: open, step to it, change it, look, change it back
+opens(){ hold Right; k Return; sleep .4; }
+opens; k Return; k Down; k Return; shot s01-text-xl; k Up; k Return; k BackSpace
+k Down; k Return; k Down; k Return; shot s02-theme-next; k Up; k Return; k BackSpace
+k Down; k Return; sleep .4; shot s03-groups; k Down Down; k Return; k BackSpace; shot s03b-one-hidden; k Return; sleep .3; k Return; k BackSpace
+k Down; k Return; sleep .4; k Return; sleep .4; k Return; shot s04-fav-all; k Down; k Return; k BackSpace; k BackSpace
+k Down; k Return; sleep .4; shot s05-hide; k BackSpace
+k Down; k Return; shot s06-when-opens; k Return
+k Down; k Return; sleep .3; shot s07-remind-me; k BackSpace; k Down; k Return; shot s08-upcoming; k BackSpace
+k Down; k Return; sleep .6; xdotool type --delay 90 1234; k Return; shot s09-pin; k Escape; sleep .6
+opens; k Up; sleep .4; shot s10-last; k Return; sleep .5
+# advanced
+k Return; k Down; k Return; shot a01-preview-zoom; k Down; k Return; shot a01b-preview-fit; k Up Up; k Return; k BackSpace
+k Down; k Return; k Down Down Down; k Return; shot a02-full-stretch; k Up Up Up; k Return; k BackSpace
+k Down; k Return; shot a03-tvcolor; k Return
+k Down; k Return; k Down; k Return; k BackSpace; shot a04-audio-spanish
+k Down; k Return; shot a05-subs; k Return
+k Down; k Return; shot a06-order; k Return
+k Down; k Return; k Up; k Return; shot a07-days; k Down; k Return; k BackSpace
+k Down; k Return; shot a08-reload
+k Down; k Right; shot a09-shift; k Left
+k Down; k Return; k Down Down; k Return; sleep 4; shot a10-format; tail -3 /tmp/shots/server.log > /tmp/shots/format.log; k Up Up; k Return; k BackSpace; sleep 2
+k Down; k Return; shot a11-nums; k Return
+k Down; k Return; shot a12-logos; k Return
+k Down; k Return; shot a13-times; k Return
+k Down; k Return; shot a14-24h; k Return
+k Down; k Return; shot a15-posters; k BackSpace
+k Down; k Return; sleep .4; shot a16-intro; k BackSpace
+k Down; k Return; shot a17-clear-recent
+k Down; k Return; shot a18-clear-fav; k BackSpace; k BackSpace; k BackSpace; k BackSpace; sleep .5
+# ---- side panel, every row that isn't a group
+menu; for i in $(seq 16); do xdotool key Down; sleep .15; done; shot p1-bottom
+fi
+grep -n -i -A8 "exception\|RenderFlex" /tmp/shots/app-$S.log | head -60 > /tmp/shots/errors.log
 pkill tame_player; sleep 1
