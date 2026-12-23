@@ -966,7 +966,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               }, button: true),
             ];
           }(),
-          _SetItem('Record', 'coming soon', (d) => _toast('Recording is coming in a future update'), button: true),
           if (_optProg != null && !_optProg!.placeholder) ...[
             _SetItem('Show details', '', (d) => _openShow(ch, _optProg!), button: true),
             _SetItem('Find other airings', 'more times & channels', (d) {
@@ -1856,7 +1855,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         {
           final p = app.progAt(ch, cursor);
           if (!p.placeholder && p.start.isAfter(now)) return _openShow(ch, p);
-          if (!p.placeholder && !p.end.isAfter(now)) _toast('Watching earlier shows is coming soon · playing live');
+          if (!p.placeholder && !p.end.isAfter(now)) _toast('That show has ended. Playing what\'s on now');
         }
         if (ch.id == playingId) return _goFull();
         _tune(ch); // the preview shows the channel name, so no pop-up needed
@@ -2994,6 +2993,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             ]),
           ),
           // rows
+          // the now-line runs behind the show boxes, so it glows through without crossing the words
+          if (showNow && list.isNotEmpty) ..._nowLineSegments(nowX, nRows),
           Positioned(
             left: 0,
             top: _timelineHeight,
@@ -3027,8 +3028,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               ),
             ),
           ),
-          // the now-line sits in front of the tiles, except across the white selected show
-          if (showNow && list.isNotEmpty) ..._nowLineSegments(nowX, nRows),
           if (list.isEmpty && !app.loading && app.error == null)
             Positioned(
               left: kChW,
@@ -3246,7 +3245,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           _closeSettings();
           _toast(hasRem ? 'Reminder cancelled' : "★ I'll remind you about ${splitTag(rt.title).$1} at ${fmt(rt.start)}");
         }),
-      (Icons.fiber_manual_record_rounded, 'Record', TP.red, () => _toast('Recording is coming in a future update')),
       if (p != null && !p.placeholder) ...[
         (Icons.info_outline_rounded, 'Details', null, () {
           _barMore = true;
