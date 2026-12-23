@@ -223,6 +223,10 @@ class TameText {
   static const soft = Color(0xE0FFFFFF); // a touch dimmer than white: NEXT
   static const hint = Color(0xB3FFFFFF); // button hints at the bottom
   static const live = Color(0xFFE0222A); // the LIVE badge
+  static const about = Color(0xE6FFFFFF); // the description: soft white, easy to read on every theme
+  static const quiet = Color(0xB8FFFFFF); // channel numbers you're not on, counts in the side panel
+  static const progress = Color(0xFFF4752A); // bright burnt orange
+  static const inkOnWhite = Color(0xFF1A1C20); // letters on white tags and bubbles
   static const onSelected = Color(
     0xFF0B1020,
   ); // text on the white selected tile
@@ -536,49 +540,66 @@ class NowLine extends StatelessWidget {
 }
 
 
-/// The "on air" light: a small orange dot with a soft glow that slowly breathes,
-/// like the light outside a TV studio. Marks the channel you're watching.
-class OnAirDot extends StatefulWidget {
-  final double size;
-  final Color color;
-  const OnAirDot({super.key, this.size = 10, this.color = const Color(0xFFFF8A2B)});
+/// Charcoal used by cards that float over the guide, so they never fight the color theme.
+const kCharcoal = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [Color(0xF72E3035), Color(0xF71D1E22)],
+);
+
+/// Brushed silver behind the Tamé logo and name.
+class SilverPlate extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  const SilverPlate({super.key, required this.child, this.padding = EdgeInsets.zero});
   @override
-  State<OnAirDot> createState() => _OnAirDotState();
+  Widget build(BuildContext context) => Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFE8ECEF), Color(0xFFCBD2D9), Color(0xFFA3ADB8)],
+            stops: [0, .5, 1],
+          ),
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: const [BoxShadow(color: Color(0x59000000), blurRadius: 14, offset: Offset(0, 5))],
+        ),
+        child: child,
+      );
 }
 
-class _OnAirDotState extends State<OnAirDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
-
+/// Fades the top and bottom of a list, so rows never look chopped in half.
+class SoftEdges extends StatelessWidget {
+  final Widget child;
+  const SoftEdges({super.key, required this.child});
   @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+  Widget build(BuildContext context) => ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x00000000), Color(0xFF000000), Color(0xFF000000), Color(0x00000000)],
+          stops: [0, .06, .94, 1],
+        ).createShader(r),
+        child: child,
+      );
+}
 
+/// Marks what's playing: a small gold play triangle with a soft glow.
+class PlayMark extends StatelessWidget {
+  final double size;
+  final Color color;
+  const PlayMark({super.key, this.size = 20, this.color = TameText.gold});
   @override
-  Widget build(BuildContext context) {
-    final still = MediaQuery.of(context).disableAnimations;
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) {
-        final t = still ? 1.0 : Curves.easeInOut.transform(_c.value);
-        return Container(
-          width: widget.size,
-          height: widget.size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: widget.color,
-            boxShadow: [
-              BoxShadow(
-                color: widget.color.withValues(alpha: 0.35 + 0.45 * t),
-                blurRadius: widget.size * (0.6 + 0.9 * t),
-                spreadRadius: widget.size * 0.15 * t,
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => SizedBox(
+        width: size * .72,
+        child: OverflowBox(
+          maxWidth: size * 1.4,
+          maxHeight: size * 1.4,
+          child: Icon(Icons.play_arrow_rounded, size: size, color: color, shadows: [
+            Shadow(color: color.withValues(alpha: .7), blurRadius: size * .5),
+          ]),
+        ),
+      );
 }

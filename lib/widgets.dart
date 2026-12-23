@@ -221,6 +221,48 @@ class FavMark extends StatelessWidget {
 
 /// Splits a provider tag like "ᴺᵉʷ" or "ᴸᶦᵛᵉ" (tiny raised letters) off the end of a show title.
 /// Returns the clean title and the tag word (NEW, LIVE, …) or null.
+/// Provider names, tidied: "Adul_ Swim" → Adult Swim, "MTV_Classic" → MTV Classic.
+String tidyName(String n) => n
+    .replaceAll(RegExp(r'\bAdul_\s*Swim', caseSensitive: false), 'Adult Swim')
+    .replaceAll('_', ' ')
+    .replaceAll(RegExp(r'\s{2,}'), ' ')
+    .trim();
+
+/// Group names: also without "(Sports)" at the end, so long ones fit.
+String tidyGroup(String n) {
+  final t = tidyName(n).replaceFirst(RegExp(r'\s*\(sports?\)\s*$', caseSensitive: false), '');
+  return t.isEmpty ? n : t;
+}
+
+/// Movie and network names: also "Abc" → ABC, "Amc+" → AMC+.
+String tidyVod(String n) {
+  const caps = {'abc', 'amc', 'bbc', 'bet', 'cbs', 'cnn', 'cw', 'espn', 'fx', 'hbo', 'hgtv', 'itv', 'mgm', 'mtv', 'nbc', 'nfl', 'own', 'pbs', 'sbs', 'tbs', 'tlc', 'tnt', 'tv', 'uk', 'usa', 'vh1', 'we', 'cbc', 'syfy', 'uktv', 'a&e'};
+  return tidyGroup(n).split(' ').map((w) {
+    final core = w.replaceAll('+', '').toLowerCase();
+    return caps.contains(core) && core != 'we' && core != 'own' ? w.toUpperCase() : w;
+  }).join(' ');
+}
+
+/// Listings that say nothing is on ("No Game Today") don't get the LIVE tag.
+bool nothingOn(String title) =>
+    RegExp(r'^\s*(no (game|games|event|events|match|matches|race|fight|program|programming)\b|off[ -]?air)', caseSensitive: false).hasMatch(title);
+
+/// "NHL Hockey on 2026-12-27 at 08:00PM EST" → "NHL Hockey, Sunday, Dec 27 at 8:00 PM"
+String tidyDates(String s) => s.replaceAllMapped(
+      RegExp(r'(\s+on)?\s+(20\d\d)-(\d\d)-(\d\d)(?:\s+at)?\s+(\d{1,2}):(\d\d)\s*([AaPp][Mm])(\s+[A-Z]{2,4}\b)?'),
+      (m) {
+        const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        final mo = int.parse(m[3]!), d = int.parse(m[4]!);
+        if (mo < 1 || mo > 12 || d < 1 || d > 31) return m[0]!;
+        final day = DateTime(int.parse(m[2]!), mo, d);
+        // the time zone only shows when it isn't yours
+        final zone = (m[8] ?? '').trim();
+        final z = zone.isEmpty || zone == day.timeZoneName ? '' : ' $zone';
+        return '${m[1] == null ? ' ' : ', '}${days[day.weekday - 1]}, ${months[mo - 1]} $d at ${int.parse(m[5]!)}:${m[6]} ${m[7]!.toUpperCase()}$z';
+      },
+    );
+
 (String, String?) splitTag(String title) {
   // tiny raised letters (ᴺᵉʷ) and small capitals (ʟɪᴠᴇ) that providers add to titles
   final m = RegExp(r'\s*([\u0250-\u02FF\u1D00-\u1DBF\u2070-\u209F\u2C7C\u2C7D\uA7F8-\uA7FF]{2,})\s*$').firstMatch(title);
@@ -286,6 +328,9 @@ class KeyCap extends StatelessWidget {
       '⏪ ⏩': [Icons.fast_forward_rounded],
       '♥': [Icons.shield_rounded],
     };
+    if (k == 'Hold ▶') {
+      return const Row(mainAxisSize: MainAxisSize.min, children: [KeyCap('Hold'), SizedBox(width: 2), KeyCap('▶')]);
+    }
     final ic = icons[k];
     if (ic == null) return Text(k, style: ts(15, w: FontWeight.w800, c: Colors.white));
     return SizedBox(
