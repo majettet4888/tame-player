@@ -12,7 +12,7 @@ now=int(time.time()); h=now-now%1800
 def e(s): return base64.b64encode(s.encode()).decode()
 CATS=[('1','US Entertainment'),('2','NHL Center Ice (Sports)'),('3','NFL Sunday Ticket / RedZone (Sports)'),('4','Christmas 24/7'),('5','Jamaican / Caribbean'),('6','Xite Music')]
 CH=[(100,'Greensboro NC CBS 2','1','2',1),(101,'Channel Four HD','1','4',0),(102,'News Twelve','1','12',0),(103,'Square Picture TV','1','7',0),(104,'Carib MTV_Classic','1','',0),(105,'Movie House','1','20',0),
- (713,'ANAHEIM DUCKS','2','A',0),(714,'BOSTON BRUINS','2','B',0),(715,'BUFFALO SABRES','2','C',0),(716,'CALGARY FLAMES','2','D',0),(800,'RedZone','3','R',0),(3000,'XMAS Movies: Tree Lot','4','',0),(3001,'XMAS Movies: Snow Day','4','',0),(1402,'Carib TVJ_Sports_Network','5','',0),(1403,'Island TV','5','',0)]+[(5000+i,f'Music {i+1}','6','',0) for i in range(60)]
+ (713,'ANAHEIM DUCKS','2','A',0),(714,'BOSTON BRUINS','2','B',0),(715,'BUFFALO SABRES','2','C',0),(716,'CALGARY FLAMES','2','D',0),(800,'RedZone','3','R',0),(3000,'(Xmas) Top Christmas and Winter Movies All Day Long','4','',0),(3001,'(Xmas) Christmas Songs','4','',0),(1402,'Carib TVJ_Sports_Network','5','',0),(1403,'Island TV','5','',0)]+[(5000+i,f'Music {i+1}','6','',0) for i in range(60)]
 def epg(i):
     if i in (104,1403,3000,3001): return []
     if 713<=i<=716: return [(h-3600*4,h+3600*3,'No Game Today','Next Game: NHL Hockey on 2026-12-27 at 08:00PM EST'),(h+3600*3,h+3600*7,'No Game Today','Next Game: NHL Hockey on 2026-12-27 at 08:00PM EST')]
@@ -43,7 +43,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         u=urlparse(self.path); q={k:v[0] for k,v in parse_qs(u.query).items()}; p=u.path
         LOG.write(f"{time.strftime('%X')} {self.headers.get('User-Agent','')[:22]} {self.path[:110]}\n"); LOG.flush()
-        J=lambda o:self.out(json.dumps(o).encode())
+        J=lambda o:self.out(json.dumps(o).replace('127.0.0.1:8099',self.headers.get('Host','127.0.0.1:8099')).encode())
         if p=='/player_api.php':
             a=q.get('action')
             if not a: return J(dict(user_info=dict(auth=1,exp_date=str(now+86400*200),active_cons='0',max_connections='2'),server_info={}))
@@ -55,7 +55,7 @@ class H(BaseHTTPRequestHandler):
             if a=='get_vod_streams': time.sleep(.3); return J([m for m in M if q.get('category_id') in(None,m['category_id'])])
             if a=='get_series': time.sleep(.3); return J([m for m in S if q.get('category_id') in(None,m['category_id'])])
             if a=='get_vod_info': n=int(q['vod_id'])-9000; return J(dict(info=dict(plot=PL,genre='Drama, Family',duration_secs=6300,rating='7.4',releasedate='2026-05-01',backdrop_path=[f'http://127.0.0.1:8099/b/{n}.jpg']),movie_data=dict(container_extension='mp4')))
-            if a=='get_series_info': return J(dict(info=dict(plot=PL),episodes={str(s):[dict(id=str(s*100+k),title=f'Episode {k}: {title(k*s)}',container_extension='mp4',season=s,episode_num=k,info=dict(duration_secs=2640,plot=PL)) for k in range(1,10)] for s in(1,2,3)}))
+            if a=='get_series_info': return J(dict(info=dict(plot=PL),episodes={str(s):[dict(id=str(s*100+k),title=f"{title(int(q['series_id'])+4)} - S{s:02d}E{k:02d} - {title(k*s)}",container_extension='mp4',season=s,episode_num=k,info=dict(duration_secs=2640,plot=PL)) for k in range(1,10)] for s in(1,2,3)}))
             return J([])
         if p.startswith('/xmltv'): return self.out(b'<tv></tv>','text/xml')
         m=re.match(r'/([lpb])/(.*)\.(png|jpg)',p)

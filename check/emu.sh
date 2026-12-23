@@ -7,13 +7,10 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 adb logcat -c
 adb shell am start -n $P/.MainActivity
 s 1-intro 5; sleep 18; s 2-guide
-k 20 19 82; s 3-menu; k 19; s 4-on-apps; k 23; s 5-apps 6
-k 22; s 6-youtube; k 23; s 7-opened 12
-adb shell am start -n $P/.MainActivity; s 8-back 5
-k 21 20; k 23; s 8b-missing 6; adb shell am start -n $P/.MainActivity; sleep 3; k 4; s 9-guide 6
-adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER --brief | head -60 > $O/launchers.txt
-adb shell input keyevent 3; s 10-home 4
-adb shell am start -n $P/.MainActivity; s 11-again 8
-k 82; k 19 19 19; k 23; s 12-movies 8; k 23; sleep 4; k 23; s 13-movie 8; k 4; s 13b-resume 3; k 4; k 4; k 4; s 14-guide 5
-adb shell input keyevent --longpress 22; s 15-hold-right
+adb shell input keyevent --longpress 22; s 3-hold-right; k 4
+k 22 22; k 22; s 4-later; adb shell input keyevent --longpress 4; s 5-hold-back; k 4; s 6-guide
+k 4; s 7-full; k 21; s 8-shelf 3; k 22 22; s 9-shelf2; k 23; s 10-picked 3; k 4; s 11-guide
+k 82; k 19; k 23; s 12-apps 6; k 22; s 13-youtube; k 23; s 14-opened 12; adb shell am start -n $P/.MainActivity; s 15-back 5; k 4; s 16-guide 3
+adb shell input keyevent 3; sleep 4; adb shell am start -n $P/.MainActivity; s 17-again 6
+k 82; k 19 19 19; k 23; s 18-movies 10; k 23; s 19-detail 6; k 23; sleep 8; k 19; s 20-movie; k 4; s 21-after 4
 adb logcat -d | grep -iE "flutter|tame|AndroidRuntime" | tail -150 > $O/logcat.txt
