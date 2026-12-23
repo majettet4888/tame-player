@@ -40,13 +40,15 @@ class _SetItem {
   final void Function(int dir)? change;
   final VoidCallback? open; // OK opens a list to pick from instead of stepping to the next value
   final bool button, header, note;
-  _SetItem(this.label, this.value, this.change, {this.button = false, this.open})
+  final bool? fav; // shield at the end of the row: filled = favorite
+  _SetItem(this.label, this.value, this.change, {this.button = false, this.open, this.fav})
       : header = false,
         note = false;
   _SetItem.header(this.label)
       : value = '',
         change = null,
         open = null,
+        fav = null,
         button = false,
         header = true,
         note = false;
@@ -54,6 +56,7 @@ class _SetItem {
       : value = '',
         change = null,
         open = null,
+        fav = null,
         button = false,
         header = true,
         note = true;
@@ -84,8 +87,8 @@ class LiveScreen extends StatefulWidget {
 class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateMixin {
   AppState get app => widget.app;
 
-  late final Player player;
-  late final VideoController vc;
+  late Player player;
+  late VideoController vc;
   late final AnimationController stripes;
   final FocusNode _focus = FocusNode();
   final ScrollController _menuScroll = ScrollController();
@@ -147,17 +150,25 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   DateTime _backAt = DateTime(2000), _lastBack = DateTime(2000), _backKeyAt = DateTime(2000);
   List<Channel>? _seen;
 
-  // ---------------------------------------------------------------- lifecycle
+  // ---------------------------------------------------------------- playback, set up by itself
 
-  @override
-  void initState() {
-    super.initState();
-    const bufMb = {'normal': 32, 'large': 64, 'xl': 128};
-    player = Player(configuration: PlayerConfiguration(bufferSize: (bufMb[app.opt('buf', 'normal')] ?? 32) * 1024 * 1024));
-    vc = VideoController(player, configuration: videoConfig(app));
-    stripes = AnimationController(vsync: this, duration: const Duration(seconds: 7))..repeat();
+  bool _compat = false; // this channel needed the backup way to show video
+  int _bufLevel = 0, _stalls = 0;
+
+  void _startPlayer({bool compat = false}) {
+    final old = _playerReady ? player : null;
+    for (final x in _subs) {
+      x.cancel();
+    }
+    _subs.clear();
+    _compat = compat;
+    player = Player(configuration: const PlayerConfiguration(bufferSize: 32 * 1024 * 1024));
+    vc = VideoController(player, configuration: videoConfig(compat: compat));
+    _playerReady = true;
     _subs.add(player.stream.buffering.listen((b) {
-      if (mounted) setState(() => buffering = b);
+      if (!mounted) return;
+      if (b) _onStall();
+      setState(() => buffering = b);
     }));
     _subs.add(player.stream.width.listen((w) {
       if (!mounted) return;
@@ -174,6 +185,30 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     }));
     _applyPlayerProps();
     _subs.add(player.stream.error.listen(_onPlayError));
+    old?.dispose();
+  }
+
+  bool _playerReady = false;
+
+  /// A channel that keeps stopping gets more loaded ahead, without anyone touching a setting.
+  void _onStall() {
+    final t = _tuneAt;
+    if (!hasVideo || paused || t == null || DateTime.now().difference(t).inSeconds < 8) return;
+    _stalls++;
+    if (_stalls >= 2 && _bufLevel < 2) {
+      _stalls = 0;
+      _bufLevel++;
+      _applyPlayerProps();
+    }
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+
+  @override
+  void initState() {
+    super.initState();
+    _startPlayer();
+    stripes = AnimationController(vsync: this, duration: const Duration(seconds: 7))..repeat();
     _tick = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted) return;
       final now = DateTime.now();
@@ -205,6 +240,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     _inputFocus.dispose();
     stripes.dispose();
     _menuScroll.dispose();
+    _manyScroll.dispose();
     _focus.dispose();
     player.dispose();
     super.dispose();
@@ -275,7 +311,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   void _onPlayError(String e) {
     if (playingId == null || !mounted) return;
-    if (!_triedAlt && app.opt('fmt', 'auto') == 'auto') {
+    if (!_triedAlt) {
       _triedAlt = true;
       _open(alt: true);
       return;
@@ -285,7 +321,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   void _scheduleReconnect() {
     if (!mounted || playingId == null || paused) return;
-    if (app.opt('reconnect', 'on') != 'on' || _retries >= 5) {
+    if (_retries >= 5) {
+      // last resort: play it the other way (not straight through the box's video chip)
+      if (!_compat) {
+        _retries = 0;
+        _triedAlt = false;
+        _startPlayer(compat: true);
+        _open();
+        return;
+      }
       setState(() => playError = 'This channel isn\'t playing right now');
       return;
     }
@@ -302,16 +346,18 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final pl = player.platform;
     if (pl == null) return;
     final d = pl as dynamic;
-    final ahead = app.opt('ahead', '30');
+    // starts small so channels open fast; grows by itself if this channel keeps stopping
+    final ahead = const ['30', '60', '120'][_bufLevel];
     final props = <String, String>{
       'cache': 'yes',
       'demuxer-lavf-probesize': '200000', // smaller probe = picture starts sooner
       'demuxer-lavf-analyzeduration': '0.4',
       'cache-pause-initial': 'no',
-      'cache-pause-wait': '1',
+      'cache-pause-wait': const ['1', '3', '5'][_bufLevel],
+      'demuxer-max-bytes': '${(32 << _bufLevel) * 1024 * 1024}',
       'cache-secs': ahead,
       'demuxer-readahead-secs': ahead,
-      'network-timeout': app.opt('timeout', '20'),
+      'network-timeout': '20',
       'deinterlace': app.opt('deint', 'no'),
       'alang': app.opt('alang', 'eng,en'),
       'slang': app.opt('alang', 'eng,en'),
@@ -438,6 +484,17 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     }
     _retries = 0;
     _retryTimer?.cancel();
+    if (playingId != ch.id) {
+      // every channel starts out the fast way
+      _stalls = 0;
+      if (_compat) {
+        _bufLevel = 0;
+        _startPlayer();
+      } else if (_bufLevel > 0) {
+        _bufLevel = 0;
+        _applyPlayerProps();
+      }
+    }
     if (playingId != null && playingId != ch.id) _prevId = playingId;
     setState(() {
       playingId = ch.id;
@@ -462,7 +519,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final c = app.client;
     if (ch == null || c == null) return;
     final fmt = app.opt('fmt', 'auto');
-    final ext = fmt == 'hls' ? 'm3u8' : (fmt == 'ts' ? 'ts' : (alt ? 'm3u8' : 'ts'));
+    // the chosen format goes first; if it won't play, the other one gets a try
+    final ext = (fmt == 'hls') != alt ? 'm3u8' : 'ts';
     player.open(Media(c.liveUrl(ch.id, ext: ext)));
   }
 
@@ -500,7 +558,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   void _showOsd() {
     setState(() => osd = true);
     _osdTimer?.cancel();
-    _osdTimer = Timer(Duration(seconds: int.tryParse(app.opt('osd', '5')) ?? 5), () {
+    _osdTimer = Timer(const Duration(seconds: 5), () {
       if (mounted && !paused) setState(() => osd = false);
     });
   }
@@ -632,14 +690,57 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 }));
   }
 
-  int _mainIdx = 1; // the row to come back to on the main settings page
-  void _openPage(String page) {
+  final List<(String, int)> _pages = []; // the pages behind this one, and the row you were on
+  void _openPage(String page, {int idx = 1}) {
     setState(() {
-      _mainIdx = setIdx;
+      _pages.add((setPage, setIdx));
       setPage = page;
-      setIdx = 1;
+      setIdx = idx;
     });
     _scrollSettings();
+  }
+
+  // ---- many channels at once: pick a group, then check channels one by one or all together
+  bool _manyHide = false; // false = favorites
+  String _manyGroup = '';
+
+  void _openMany(bool hide, {String? group}) {
+    _manyHide = hide;
+    if (group != null) _manyGroup = group;
+    _openPage(group == null ? 'mgroups' : 'mch', idx: 0);
+  }
+
+  String get _manyTitle {
+    if (setPage == 'mgroups') return _manyHide ? 'Hide channels' : 'Choose favorites';
+    for (final c in app.cats) {
+      if (c.id == _manyGroup) return c.name;
+    }
+    return '';
+  }
+
+  List<_SetItem> _manyItems() {
+    final on = _manyHide ? app.hiddenCh : app.favs;
+    if (setPage == 'mgroups') {
+      final total = <String, int>{}, picked = <String, int>{};
+      for (final c in app.channels) {
+        total[c.catId] = (total[c.catId] ?? 0) + 1;
+        if (on.contains(c.id)) picked[c.catId] = (picked[c.catId] ?? 0) + 1;
+      }
+      return [
+        if (_manyHide) _SetItem('Show hidden channels again', '${on.length}  ›', (d) => _openPage('hiddench'), button: true),
+        for (final c in app.visibleCats)
+          _SetItem(c.name, '${picked[c.id] ?? 0} of ${total[c.id] ?? 0}  ›', (d) => _openMany(_manyHide, group: c.id), button: true),
+      ];
+    }
+    final chs = [for (final c in app.channels) if (c.catId == _manyGroup) c];
+    return [
+      _SetItem(_manyHide ? 'Hide all' : 'Select all', '${chs.length} channels', (d) => app.setMany(chs, true, hide: _manyHide), button: true),
+      _SetItem(_manyHide ? 'Show all' : 'Clear all', '', (d) => app.setMany(chs, false, hide: _manyHide), button: true),
+      for (final c in chs)
+        _SetItem('${c.num}  ${app.nameOf(c)}', _manyHide ? (on.contains(c.id) ? 'Hidden' : 'Shown') : '',
+            (d) => _manyHide ? app.toggleHiddenCh(c.id) : app.toggleFav(c.id),
+            button: true, fav: _manyHide ? null : on.contains(c.id)),
+    ];
   }
 
   // a list of choices for one setting: OK picks the one you're on and stays here; BACK returns to the settings
@@ -680,6 +781,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   List<_SetItem> _pageItems() {
     final ch = _optCh;
     switch (setPage) {
+      case 'mgroups':
+      case 'mch':
+        return _manyItems();
       case 'pick':
         return [
           for (final e in _pickOpts.entries)
@@ -751,11 +855,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             }, button: true),
           ],
           _SetItem(fav ? 'Remove from Favorites' : 'Add to Favorites', '', (d) => _toggleFav(ch), button: true),
+          _SetItem('Favorite several channels', '›', (d) => _openMany(false, group: ch.catId), button: true),
+          _SetItem('Hide several channels', '›', (d) => _openMany(true, group: ch.catId), button: true),
           _SetItem('Rename this channel', app.renames.containsKey(ch.id) ? 'renamed' : '', (d) {
             setState(() => area = Area.guide);
             _openInput('rename', initial: app.nameOf(ch));
           }, button: true),
-          _SetItem('Hide this channel', 'Settings › Hidden channels to undo', (d) {
+          _SetItem('Hide this channel', 'Settings › Hide channels to undo', (d) {
             app.toggleHiddenCh(ch.id);
             _closeSettings();
             _toast('Channel hidden');
@@ -857,6 +963,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     if (setPage == 'groups') {
       return [
         _SetItem.header('Show or hide groups  ·  hidden groups also leave All Channels'),
+        _SetItem('Show all', '', (d) => app.setAllGroups(true), button: true),
+        _SetItem('Hide all', 'then show only the ones you watch', (d) => app.setAllGroups(false), button: true),
         for (final c in app.cats)
           _SetItem(c.name, app.hiddenGroups.contains(c.id) ? 'Hidden' : 'Shown', (d) => app.toggleHidden(c.id)),
       ];
@@ -870,15 +978,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _choice('Preview picture', 'pvfit', 'fill', const {'fill': 'Fill', 'zoom': 'Movie zoom (no bars)', 'fit': 'Fit'}),
       _choice('Full-screen picture', 'fsfit', 'fit', const {'fit': 'Fit', 'fill': 'Fill (zoom)', 'movie': 'Movie zoom (no bars)', 'stretch': 'Stretch'}),
       _choice('TV color correction', 'tvcolor', _tvColorDef, const {'on': 'On (for TVs)', 'off': 'Off (true colors)'}),
-      _choice('Buffer size', 'buf', 'normal', const {'normal': 'Normal', 'large': 'Large', 'xl': 'Extra large'}, note: 'restart'),
-      _choice('Hardware decoding', 'hw', 'on', const {'on': 'On', 'off': 'Off'}, note: 'after restart'),
-      if (Platform.isAndroid)
-        _choice('Video output', 'vout', 'fast', const {'fast': 'Fast (TV boxes)', 'compat': 'Compatible'},
-            note: 'after restart'),
       _choice('Deinterlace', 'deint', 'no', const {'no': 'Off', 'yes': 'On'}, engine: true),
-      _choice('Buffer ahead', 'ahead', '30',
-          const {'10': '10 sec', '30': '30 sec', '60': '60 sec', '120': '2 min'},
-          engine: true),
       _SetItem.header('Sound'),
       _choice('Audio language', 'alang', 'eng,en',
           const {'eng,en': 'English', 'spa,es': 'Spanish', 'fre,fra,fr': 'French', 'por,pt': 'Portuguese', '': 'Default'},
@@ -896,8 +996,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         app.setOpt('shift', '$n');
       }),
       _SetItem.header('Connection'),
-      _choice('Auto-reconnect', 'reconnect', 'on', const {'on': 'On', 'off': 'Off'}),
-      _choice('Slow-server timeout', 'timeout', '20', const {'10': '10 sec', '20': '20 sec', '40': '40 sec'}, reopen: true),
       _choice('Stream format', 'fmt', 'auto', const {'auto': 'Auto', 'ts': 'TS', 'hls': 'HLS'}, reopen: true),
       _choice('Identify as', 'ua', 'tame', const {'tame': 'Tame Player', 'vlc': 'VLC'}, reopen: true),
       _SetItem.header('Small display choices'),
@@ -905,7 +1003,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _choice('Channel logos', 'logos', 'on', const {'on': 'Shown', 'off': 'Hidden'}),
       _choice('Times in guide boxes', 'celltimes', 'on', const {'on': 'Show', 'off': 'Hide'}),
       _SetItem('Time format', app.use24 ? '24-hour' : '12-hour', (d) => app.setUse24(!app.use24)),
-      _choice('Info bar stays for', 'osd', '5', const {'3': '3 sec', '5': '5 sec', '8': '8 sec', '15': '15 sec'}),
       _SetItem('Movie posters grow', fxNames[app.fx] ?? 'Subtle', (d) => app.setFx(fxs[(fxs.indexOf(app.fx) + (d < 0 ? 2 : 1)) % 3]),
           open: () => _openPick('Movie posters grow', fxNames, () => app.fx, app.setFx)),
       _SetItem('Intro sound', const {'streaming': 'Streaming', 'off': 'Off'}[app.opt('introsound', 'cinematic')] ?? 'Cinematic', (d) {
@@ -949,7 +1046,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _SetItem('Show or hide groups', '${app.hiddenGroups.length} hidden  ›', (d) {
         _openPage('groups');
       }, button: true),
-      _SetItem('Hidden channels', '${app.hiddenCh.length} hidden  ›', (d) => _openPage('hiddench'), button: true),
+      _SetItem('Choose favorites', '${app.favs.length} saved  ›', (d) => _openMany(false), button: true),
+      _SetItem('Hide channels', '${app.hiddenCh.length} hidden  ›', (d) => _openMany(true), button: true),
       _SetItem.note('Tip: hold OK (or right-click) on a channel to favorite, rename, hide or lock it.'),
       _SetItem.header('Starting up'),
       _choice('When the app opens', 'start', 'last', const {'last': 'Last channel', 'guide': 'Guide only'}),
@@ -974,7 +1072,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         _SetItem('Locked groups', '${app.lockedGroups.length} locked  ›', (d) {
           void go() => setState(() {
                 area = Area.settings;
-                _mainIdx = setIdx;
+                _pages.add(('main', setIdx));
                 setPage = 'locks';
                 setIdx = 1;
               });
@@ -1112,10 +1210,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         area = Area.settings;
         setPage = 'main';
         setIdx = 1;
-        _mainIdx = 1;
+        _pages.clear();
       });
 
   void _openPanel(String page, {Channel? ch, Program? prog}) => setState(() {
+        _pages.clear();
         if (page == 'channel') _optProg = prog;
         _barMore = false;
         _barIdx = 0;
@@ -1286,6 +1385,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _closeSettings() => setState(() {
+        _pages.clear();
         if (_barSavedTop != null) {
           top = _barSavedTop!;
           _barSavedTop = null;
@@ -1310,8 +1410,18 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         }
       });
 
+  final ScrollController _manyScroll = ScrollController();
+  static const double _manyRow = 50;
+
   void _scrollSettings() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (setPage == 'mch' || setPage == 'mgroups') {
+        if (!_manyScroll.hasClients) return;
+        final pos = _manyScroll.position;
+        final to = (setIdx * _manyRow + _manyRow / 2 - pos.viewportDimension / 2).clamp(0.0, pos.maxScrollExtent).toDouble();
+        _manyScroll.animateTo(to, duration: const Duration(milliseconds: 120), curve: Curves.easeOut);
+        return;
+      }
       final ctx = _setFocusKey.currentContext;
       if (ctx != null) {
         Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 150));
@@ -1805,10 +1915,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             setIdx = _pickBackIdx;
           });
           _scrollSettings();
-        } else if (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders' || setPage == 'advanced') {
+        } else if (_pages.isNotEmpty) {
           setState(() {
-            setPage = 'main';
-            setIdx = _mainIdx;
+            final (p, i) = _pages.removeLast();
+            setPage = p;
+            setIdx = i;
           });
           _scrollSettings();
         } else {
@@ -2897,6 +3008,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 // "Zoom" hides black bars that are built into widescreen movies
                 scale: (full || _pickingFull ? app.opt('fsfit', 'fit') == 'movie' : app.opt('pvfit', 'fill') == 'zoom') ? 1.34 : 1,
                 child: Video(
+                  key: ObjectKey(vc),
                   controller: vc,
                   controls: NoVideoControls,
                   fill: Colors.black,
@@ -3142,6 +3254,40 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
+  Widget _setRow(List<_SetItem> items, int i, int idx, {Key? key}) => LiftItem(
+                            key: key,
+                            focused: i == idx,
+                            fx: app.fx,
+                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+                            onTap: () {
+                              setState(() => setIdx = i);
+                              _act('ok');
+                            },
+                            child: Row(children: [
+                              Expanded(
+                                flex: 3,
+                                child: Text(items[i].label,
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, c: i == idx ? TP.selText : TP.text)),
+                              ),
+                              const SizedBox(width: 10),
+                              if (items[i].fav != null)
+                                items[i].fav!
+                                    ? Image.asset('assets/logo.png', width: 24, height: 24, fit: BoxFit.contain, filterQuality: FilterQuality.medium)
+                                    : Icon(Icons.shield_outlined, size: 23, color: i == idx ? const Color(0x66000000) : const Color(0x59FFFFFF))
+                              else
+                              Expanded(
+                                flex: 2,
+                                child: Text(
+                                  items[i].button || items[i].value.isEmpty ? items[i].value : '‹ ${items[i].value} ›',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.right,
+                                  style: ts(15, w: i == idx ? FontWeight.w600 : FontWeight.w400, c: i == idx ? TP.selSub : const Color(0xFFB8C8D8)),
+                                ),
+                              ),
+                            ]),
+                          );
+
   Widget _settingsPanel() {
     final items = _settings;
     final idx = clampI(setIdx, 0, items.isEmpty ? 0 : items.length - 1);
@@ -3177,7 +3323,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           'pick': _pickTitle,
                           'advanced': 'Advanced settings',
                           'groups': 'Settings › Groups',
-                          'hiddench': 'Settings › Hidden channels',
+                          'hiddench': 'Hidden channels',
+                          'mgroups': _manyTitle,
+                          'mch': _manyTitle,
                           'locks': 'Settings › Locked groups',
                           'channel': 'Channel options',
                           'player': 'Player options',
@@ -3189,7 +3337,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   ),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
+                  child: setPage == 'mch' || setPage == 'mgroups'
+                      ? ListView.builder(
+                          controller: _manyScroll,
+                          itemCount: items.length,
+                          itemExtent: _manyRow,
+                          itemBuilder: (context, i) => Center(child: _setRow(items, i, idx)),
+                        )
+                      : SingleChildScrollView(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       for (var i = 0; i < items.length; i++)
                         if (items[i].note)
@@ -3204,41 +3359,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                                 style: ts(13, w: FontWeight.w800, c: _guideLook.tag).copyWith(letterSpacing: 1.2)),
                           )
                         else
-                          LiftItem(
-                            key: i == idx ? _setFocusKey : null,
-                            focused: i == idx,
-                            fx: app.fx,
-                            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
-                            onTap: () {
-                              setState(() => setIdx = i);
-                              _act('ok');
-                            },
-                            child: Row(children: [
-                              Expanded(
-                                flex: 3,
-                                child: Text(items[i].label,
-                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(17, c: i == idx ? TP.selText : TP.text)),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                flex: 2,
-                                child: Text(
-                                  items[i].button || items[i].value.isEmpty ? items[i].value : '‹ ${items[i].value} ›',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.right,
-                                  style: ts(15, w: i == idx ? FontWeight.w600 : FontWeight.w400, c: i == idx ? TP.selSub : const Color(0xFFB8C8D8)),
-                                ),
-                              ),
-                            ]),
-                          ),
+                          _setRow(items, i, idx, key: i == idx ? _setFocusKey : null),
                     ]),
                   ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(30, 10, 30, 0),
                   child: Text(
-                    (setPage == 'groups' || setPage == 'hiddench' || setPage == 'locks' || setPage == 'reminders' || setPage == 'advanced')
+                    _pages.isNotEmpty && setPage != 'pick'
                         ? 'OK to change · BACK to go back'
                         : setPage == 'pick'
                             ? 'OK to pick · BACK to go back'

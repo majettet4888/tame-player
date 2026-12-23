@@ -249,6 +249,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Favorites or hides (or undoes) a whole batch of channels in one go.
+  void setMany(List<Channel> chs, bool on, {required bool hide}) {
+    final set = hide ? hiddenCh : favs;
+    for (final c in chs) {
+      on ? set.add(c.id) : set.remove(c.id);
+    }
+    final a = acc;
+    if (a != null) _prefs.setStringList('${hide ? 'hiddench' : 'favs'}_${a.key}', [for (final x in set) '$x']);
+    notifyListeners();
+  }
+
+  void setAllGroups(bool shown) {
+    hiddenGroups = shown ? {} : {for (final c in cats) c.id};
+    final a = acc;
+    if (a != null) _prefs.setStringList('hidden_${a.key}', hiddenGroups.toList());
+    notifyListeners();
+  }
+
   void toggleHiddenCh(int id) {
     if (!hiddenCh.remove(id)) hiddenCh.add(id);
     final a = acc;
@@ -322,7 +340,7 @@ class AppState extends ChangeNotifier {
     if (c.id == '__recent') return recent.where((id) => byId.containsKey(id)).length;
     if (c.id == '__catchup') {
       // counted once, not on every button press: big channel lists made the side panel slow
-      final key = (identityHashCode(channels), hiddenGroups.length, hiddenCh.length);
+      final key = (identityHashCode(channels), Object.hashAllUnordered(hiddenGroups), Object.hashAllUnordered(hiddenCh));
       if (key != _catchupKey) {
         _catchupKey = key;
         _catchupCount = _listFor(c).length;

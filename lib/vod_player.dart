@@ -54,7 +54,7 @@ class _VodPlayerState extends State<VodPlayer> {
         'cache-pause-initial': 'no',
         'cache-pause-wait': '1',
         'demuxer-readahead-secs': '20',
-        'network-timeout': widget.app.opt('timeout', '20'),
+        'network-timeout': '20',
         'user-agent': widget.app.opt('ua', 'tame') == 'vlc' ? 'VLC/3.0.20 LibVLC/3.0.20' : 'TamePlayer/0.1',
         'alang': widget.app.opt('alang', 'eng,en'),
         if (widget.startAt > 5) 'start': '${widget.startAt}',
@@ -73,7 +73,7 @@ class _VodPlayerState extends State<VodPlayer> {
   void initState() {
     super.initState();
     player = Player(configuration: const PlayerConfiguration(bufferSize: 64 * 1024 * 1024));
-    vc = VideoController(player, configuration: videoConfig(widget.app));
+    vc = VideoController(player, configuration: videoConfig());
     _subs.add(player.stream.position.listen((p) {
       if (mounted) setState(() => pos = p);
     }));
