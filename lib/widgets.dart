@@ -84,7 +84,7 @@ class StripesPainter extends CustomPainter {
     }
     void text(String str, double size, FontWeight w, Color col, double dy) {
       final tp = TextPainter(
-        text: TextSpan(text: str, style: TextStyle(fontSize: size * k, fontWeight: w, color: col)),
+        text: TextSpan(text: str, style: TextStyle(fontFamily: 'Roboto', fontSize: size * k, fontWeight: w, color: col)),
         textDirection: TextDirection.ltr,
         textAlign: TextAlign.center,
         maxLines: 2,
@@ -353,38 +353,42 @@ class KeyCap extends StatelessWidget {
 /// Knows a held button from quick taps. Most remotes say "still held"; some wheels send a fast
 /// string of separate presses instead, faster and shorter than a thumb can tap.
 class HoldSense {
-  Duration _start = Duration.zero, _last = Duration.zero, _down = Duration.zero;
-  bool _any = false, _blink = false, _repeated = false;
-  int _n = 0;
+  // its own clock: the time stamps on key events aren't in the same unit on every system
+  static final Stopwatch _clock = Stopwatch()..start();
+  int _start = 0, _last = 0, _down = 0, _n = 0;
+  bool _any = false, _blink = false, _repeated = false, _slow = false;
   bool fired = false; // this press has become a hold
   bool isNew = false; // the first signal of a press
 
   /// Feed it every down and repeat. True at the moment the press becomes a hold.
   bool down(KeyEvent e) {
-    final t = e.timeStamp;
+    final t = _clock.elapsedMilliseconds;
     final repeat = e is KeyRepeatEvent;
-    final gap = (t - _last).inMilliseconds;
-    final string = _any && !_repeated && gap >= 0 && (gap < 130 || (gap < 260 && _blink));
+    final gap = t - _last;
+    final string = _any && !_repeated && (gap < 130 || (gap < 260 && _blink));
     isNew = !_any || (!repeat && !string);
     if (isNew) {
       _start = t;
       _n = 0;
       fired = false;
       _repeated = false;
+      _slow = false;
+    } else if (!repeat && gap >= 130) {
+      _slow = true; // could still be a quick thumb: wait for a few more
     }
     _any = true;
     if (repeat) _repeated = true;
     if (!repeat) _down = t;
     _last = t;
     _n++;
-    if (!fired && (repeat || _n >= 4) && (t - _start).inMilliseconds > 450) {
+    if (!fired && (repeat || _n >= (_slow ? 6 : 4)) && t - _start > 400) {
       fired = true;
       return true;
     }
     return false;
   }
 
-  void up(KeyEvent e) => _blink = (e.timeStamp - _down).inMilliseconds < 25;
+  void up(KeyEvent e) => _blink = _clock.elapsedMilliseconds - _down < 25;
 }
 
 /// A tile with depth: the one you're on rises toward you, with a soft shadow under it and light along the top.
@@ -420,11 +424,8 @@ class Lift3D extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
-                    end: const Alignment(.35, 1),
-                    stops: focused ? const [0, .34, .345, 1] : const [0, .2, .21, 1],
-                    colors: focused
-                        ? const [Color(0x59FFFFFF), Color(0x17FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)]
-                        : const [Color(0x1FFFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF), Color(0x00FFFFFF)],
+                    end: const Alignment(.1, .6),
+                    colors: [Color(focused ? 0x4DFFFFFF : 0x1FFFFFFF), const Color(0x00FFFFFF)],
                   ),
                 ),
               ),
