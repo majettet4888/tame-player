@@ -56,9 +56,9 @@ class ChannelBadge extends StatelessWidget {
 /// The moving channel-colored stripes shown while a channel loads or can't play.
 class StripesPainter extends CustomPainter {
   final double t;
-  final int hue;
+  final Color from, to; // the theme's own colors
   final String title, sub;
-  StripesPainter(this.t, this.hue, this.title, this.sub);
+  StripesPainter(this.t, this.from, this.to, this.title, this.sub);
 
   @override
   void paint(Canvas c, Size s) {
@@ -66,11 +66,11 @@ class StripesPainter extends CustomPainter {
     final g = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [hueColor(hue, .55, .24), hueColor(hue + 40, .65, .09)],
+      colors: [from, to],
     );
     c.drawRect(rect, Paint()..shader = g.createShader(rect));
     final k = s.width / 960;
-    final p = Paint()..color = hueColor(hue, .8, .7, .07);
+    final p = Paint()..color = const Color(0x0DFFFFFF);
     final span = s.width + 300 * k;
     for (var i = 0; i < 7; i++) {
       final x = ((t * span + i * 170 * k) % span) - 150 * k;
@@ -98,7 +98,7 @@ class StripesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant StripesPainter o) => o.t != t || o.title != title || o.sub != sub || o.hue != hue;
+  bool shouldRepaint(covariant StripesPainter o) => o.t != t || o.title != title || o.sub != sub || o.from != from;
 }
 
 /// A small key cap used in the hint bar.

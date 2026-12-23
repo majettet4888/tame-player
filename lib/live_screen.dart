@@ -2560,7 +2560,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             ),
           ),
           // the now-line sits in front of the tiles, except across the white selected show
-          if (showNow) ..._nowLineSegments(nowX, nRows),
+          if (showNow && list.isNotEmpty) ..._nowLineSegments(nowX, nRows),
           if (list.isEmpty && !app.loading && app.error == null)
             Positioned(
               left: kChW,
@@ -2571,7 +2571,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     ? 'No favorites yet. Hold OK on a channel (or press F) to add one'
                     : allCats[clampI(catIdx, 0, allCats.length - 1)].id == '__catchup'
                         ? "Your provider isn't marking any channels as having catch-up"
-                        : 'No channels in this group.',
+                        : allCats[clampI(catIdx, 0, allCats.length - 1)].id == '__recent'
+                            ? 'Nothing here yet. Channels you watch will show up here'
+                            : 'No channels in this group.',
                 textAlign: TextAlign.center,
                 style:gs(18, c: TP.dim2),
               ),
@@ -2865,7 +2867,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     const SizedBox(width: 14),
                     Flexible(
                       child: Text(
-                        '${ch.num} · ${app.nameOf(ch)}${p != null && !p.placeholder ? ' · ${fmt(p.start)} – ${fmt(p.end)}' : ''}',
+                        p == null || p.placeholder ? '${ch.num}' : '${ch.num} · ${app.nameOf(ch)} · ${fmt(p.start)} – ${fmt(p.end)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: ts(16, c: TP.dim2),
@@ -3066,8 +3068,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   builder: (context, _) => CustomPaint(
                     painter: StripesPainter(
                       stripes.value,
-                      ch!.hue,
-                      app.nameOf(ch),
+                      _guideLook.background.colors.first,
+                      _guideLook.background.colors.last,
+                      app.nameOf(ch!),
                       playError ?? (paused ? 'Paused' : 'Tuning in…'),
                     ),
                   ),
@@ -3082,7 +3085,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     child: Text('❚❚', style: ts(full ? 48 : 26, c: Colors.white)),
                   ),
                 ),
-              if (!full && ch != null) _previewLabel(ch),
+              if (!full && ch != null && playError == null) _previewLabel(ch),
               if (full && osd) _osd(),
             ]),
           ),
