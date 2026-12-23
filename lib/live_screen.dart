@@ -2368,8 +2368,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _guideProgress(double fraction) => SizedBox(
-    width: 360,
+  Widget _guideProgress(double fraction, {double width = 360}) => SizedBox(
+    width: width,
     height: 10,
     child: LayoutBuilder(builder: (context, constraints) {
       const dot = 10.0;
@@ -2430,7 +2430,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (ch.catchup) ...[
             const SizedBox(width: 12),
             const Icon(Icons.history_rounded, size: 22, color: TameText.secondary),
-            Text(' Catch-up', style: _guideText(18, weight: FontWeight.w700, color: TameText.secondary)),
           ],
           if (ch.id == playingId) ...[SizedBox(width: noInfo ? 0 : 14), _whiteTag('Watching')],
         ]),
@@ -2789,7 +2788,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             child: Text(app.nameOf(ch),
                 maxLines: 2, overflow: TextOverflow.ellipsis, style: _guideText(14 * guideScale, weight: FontWeight.w500)),
           ),
-          if (ch.catchup) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.history_rounded, size: 17 * guideScale, color: TameText.secondary)),
+          if (ch.catchup && ch.id != playingId) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.history_rounded, size: 17 * guideScale, color: TameText.secondary)),
           if (ch.id == playingId)
             Padding(
               padding: const EdgeInsets.only(left: 6),
@@ -3261,6 +3260,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final now = DateTime.now();
     final p = app.progAt(ch, now);
     final nx = app.progAt(ch, p.end);
+    final noInfo = p.placeholder;
+    final live = p.isLiveAt(now) && !p.placeholder && !nothingOn(p.title);
     return Positioned(
       left: 0,
       right: 0,
@@ -3272,7 +3273,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             begin: Alignment.bottomCenter,
             end: Alignment.topCenter,
             stops: [0, 0.65, 1],
-            colors: [Color(0xF503080F), Color(0xBF03080F), Color(0x0003080F)],
+            colors: [Color(0xF50C0C0E), Color(0xBF0C0C0E), Color(0x000C0C0E)],
           ),
         ),
         child: Row(children: [
@@ -3282,27 +3283,34 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
               Row(mainAxisSize: MainAxisSize.min, children: [
                 Flexible(
-                  child: Text('${ch.num} · ${app.nameOf(ch)}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(19, c: const Color(0xFFB8C8D8))),
+                  child: Text(noInfo ? 'Channel ${ch.num}' : '${ch.num} · ${app.nameOf(ch)}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(19, c: TameText.quiet)),
                 ),
                 if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 8), child: FavMark(size: 18)),
               ]),
-              const SizedBox(height: 4),
-              Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(34, w: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text(noInfo ? app.nameOf(ch) : splitTag(p.title).$1,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(34, w: FontWeight.w700)),
               const SizedBox(height: 6),
-              Text(
-                p.placeholder ? 'No guide information' : '${fmt(p.start)} – ${fmt(p.end)} · ${leftText(p, now)}',
-                style: ts(17, c: const Color(0xFFC9D2DC)),
-              ),
-              const SizedBox(height: 10),
-              progressBar(640, progress(p, now)),
-              if (!identical(nx, p))
+              if (noInfo)
+                Text('No guide info', style: ts(18, c: TameText.about))
+              else
+                Row(children: [
+                  if (live) ...[_liveBadge(), const SizedBox(width: 10)],
+                  Text('${fmtRange(p.start, p.end)}  ·  ${leftText(p, now)}', style: ts(18, c: TameText.about)),
+                ]),
+              if (live) Padding(padding: const EdgeInsets.only(top: 10), child: _guideProgress(progress(p, now), width: 640)),
+              if (!noInfo && !identical(nx, p) && !nx.placeholder && nx.title != p.title)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text.rich(TextSpan(children: [
-                    TextSpan(text: 'NEXT: ', style: ts(17, w: FontWeight.w700, c: TP.red)),
-                    TextSpan(text: '${fmt(nx.start)} ${nx.title}', style: ts(17, c: const Color(0xFFCFCFCF))),
-                  ])),
+                  child: Row(children: [
+                    _whiteTag('NEXT', like: true),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text('${fmt(nx.start)}  ${splitTag(nx.title).$1}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(18, c: TameText.about)),
+                    ),
+                  ]),
                 ),
               if (paused)
                 Padding(
