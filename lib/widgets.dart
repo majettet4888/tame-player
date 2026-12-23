@@ -4,7 +4,6 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import 'state.dart';
 
 import 'theme.dart';
 import 'xtream.dart';
@@ -259,12 +258,14 @@ class TagPill extends StatelessWidget {
 /// How video is drawn. On Android TV boxes the "fast" path hands the stream straight to the
 /// box's hardware decoder and onto the screen (no copying frames around), which keeps
 /// live TV smooth and in sync on a Shield or Onn.
-VideoControllerConfiguration videoConfig(AppState app) {
-  final hw = app.opt('hw', 'on') == 'on';
-  if (Platform.isAndroid && hw && app.opt('vout', 'fast') == 'fast') {
-    return const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec');
+/// If a channel won't play that way, the app tries again with [compat], the slower but safer way.
+VideoControllerConfiguration videoConfig({bool compat = false}) {
+  if (Platform.isAndroid) {
+    return compat
+        ? const VideoControllerConfiguration()
+        : const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec');
   }
-  return VideoControllerConfiguration(enableHardwareAcceleration: hw);
+  return VideoControllerConfiguration(enableHardwareAcceleration: !compat);
 }
 
 
