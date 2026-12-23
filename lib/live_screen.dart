@@ -2172,7 +2172,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     return Positioned(
       bottom: 56,
       right: 26,
-      width: 430,
+      width: 470,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 1, end: 0),
         duration: const Duration(milliseconds: 350),
