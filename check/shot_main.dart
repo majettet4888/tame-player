@@ -48,6 +48,7 @@ Future<void> main() async {
   for (final d in data) {
     if (d.$2.isNotEmpty) app.loadedEpg[d.$1.id] = d.$2;
   }
+  app.reminders = [{'ch': 231, 'start': DateTime.now().add(const Duration(seconds: 165)).millisecondsSinceEpoch, 'title': 'Live with Kelly and Mark'}];
   timeDilation = 1;
   runApp(TameApp(app: app));
 }
