@@ -296,12 +296,20 @@ class AppState extends ChangeNotifier {
   List<Map<String, dynamic>> dueReminders({int leadMinutes = 1}) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final lead = leadMinutes * 60000;
-    final due = reminders.where((r) => (r['start'] as int) <= now + lead).toList();
+    // a snoozed one comes back right on time, not early
+    bool isDue(Map<String, dynamic> r) => (r['start'] as int) <= now + (r['snooze'] == true ? 0 : lead);
+    final due = reminders.where(isDue).toList();
     if (due.isNotEmpty) {
-      reminders.removeWhere((r) => (r['start'] as int) <= now + lead);
+      reminders.removeWhere(isDue);
       _saveReminders();
     }
     return due.where((r) => (r['start'] as int) > now - 10 * 60000).toList(); // skip very old ones
+  }
+
+  void snoozeReminder(int ch, String title, int minutes) {
+    final at = DateTime.now().add(Duration(minutes: minutes)).millisecondsSinceEpoch;
+    reminders.add({'ch': ch, 'start': at, 'title': title, 'snooze': true});
+    _saveReminders();
   }
 
   void removeReminderAt(int i) {
