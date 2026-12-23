@@ -25,15 +25,13 @@ k Right Right Right; shot 04-taps-right
 xdotool keydown Escape; sleep 1.2; xdotool keyup Escape; shot 05-hold-back 1; k Escape
 n 3 Down; shot 06-row3 .5; k Escape; shot 07-back-full 1; k Escape; shot 08-same-row 1
 # shelf
-n 3 Up; k Down; k Return; sleep 2; k Down; k Return; sleep 3; k Return; shot 09-info 1
+n 3 Up; n 5 Down; k Return; sleep 2; n 2 Up; k Return; sleep 3; k Return; shot 09-info 1
 k Left; shot 10-shelf 2; k Right Right Right; shot 11-shelf-right 1; k Down; shot 12-shelf-fav 2; k Down; shot 13-shelf-group 2; k Right Right; shot 14-group-right 1; k Return; shot 15-picked 2; k Right; shot 16-last 2; k Left; k Escape; shot 17-shelf-closed 6; k Escape; shot 18-guide 1
 # settings
-hold Right; k Return; sleep .4; shot 20-settings; n 5 Down; k Return; shot 21-fav-groups; n 3 Down; k Return; shot 22-xmas; k Down Down Return; shot 23-xmas-on 1; k Escape; shot 24-fav-groups2 1; k Escape; n 2 Down; k Return; shot 25-remote; k Left; shot 26-left 1; hold Right; shot 27-right-held 1; k Escape; k Escape
-hold Right; k Return; sleep .4; k Return; shot 28-pick; k Escape; k Escape; sleep .5
+hold Right; k Return; sleep .4; shot 20-settings; n 3 Down; k Return; shot 21-fav-groups; n 3 Down; k Return; shot 22-xmas; k Down Down Return; shot 23-xmas-on 1; k Escape; shot 24-fav-groups2 1; k Escape; n 2 Down; k Return; shot 25-remote; k Left; shot 26-left 1; hold Right; shot 27-right-held 1; k Escape; k Escape; k Escape; sleep .5; shot 28-where 1
 hold Return; shot 29-options; k BackSpace; sleep .5
 # movies, shows, apps
-menu; n 3 Up; k Return; shot 30-movies 6; k Right Right; shot 31-movies-right 2; k Down; shot 32-row2 3; k BackSpace BackSpace; k Return; shot 33-drop 1; k Escape; k Right; k Return; xdotool type --delay 90 harbor; shot 34-search 2; k Down; shot 35-results 1; k Return; shot 36-detail 3; k Return; sleep 5; k Up; shot 37-movie 1; k space; shot 38-movie-paused 1; k Escape; sleep 1; n 5 Escape; sleep 1
-shot 39-where; 
+menu; n 3 Up; k Return; shot 30-movies 6; k Right Right; shot 31-movies-right 2; k Up; k Left; k Return; shot 33-drop 1; k Escape; k Right; k Return; sleep .5; xdotool type --delay 90 harbor; shot 34-search 2; k Down; shot 35-results 1; k Return; shot 36-detail 3; k Return; sleep 5; k Up; shot 37-movie 1; k space; shot 38-movie-paused 1; k Escape
 pkill tame_player; sleep 1; $APP >> /tmp/shots/app-$S.log 2>&1 & 
 sleep 14; place 1; menu; n 2 Up; k Return; shot 40-shows 6; k Return; shot 41-show 3; k Down; k Down; shot 42-episodes 1; k Return; sleep 5; k Up; shot 43-episode 1; k Escape; sleep 1; k Escape; k Escape; k Escape; k Escape; sleep 1
 pkill tame_player; sleep 1; $APP >> /tmp/shots/app-$S.log 2>&1 &
