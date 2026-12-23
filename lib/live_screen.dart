@@ -1038,7 +1038,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 Future.delayed(const Duration(seconds: 4), p.dispose);
               })),
       _SetItem.header('Clear'),
-      _SetItem('Clear recently watched', '${app.recent.length} channels', (d) {
+      _SetItem('Clear recently watched', app.recent.length == 1 ? '1 channel' : '${app.recent.length} channels', (d) {
         app.clearRecent();
         _toast('Recently watched cleared');
       }, button: true),
@@ -1968,7 +1968,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _dialogAct(String a) {
-    void close() => setState(() => area = _dlgStay ? Area.settings : _dlgFrom == Area.full && playingId != null ? Area.full : Area.guide);
+    void close() {
+      setState(() => area = _dlgStay ? Area.settings : _dlgFrom == Area.full && playingId != null ? Area.full : Area.guide);
+      if (_dlgStay) _scrollSettings();
+    }
+
     switch (a) {
       case 'left':
       case 'right':
