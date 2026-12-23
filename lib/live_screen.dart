@@ -1005,8 +1005,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     ];
   }
 
+  // the group you were on when the side panel opened, and where you were in it
+  String _homeCat = '__all';
+  int _homeRow = 0, _homeTop = 0;
+
   void _openMenu() => setState(() {
         area = Area.menu;
+        _homeCat = _catId;
+        _homeRow = row;
+        _homeTop = top;
         menuIdx = catIdx + 2; // Movies and TV Shows sit above the groups
         _scrollMenu();
       });
@@ -1020,13 +1027,31 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   /// fast scrolling smooth: only the group you stop on is loaded.
   void _browseTo(_MenuItem m) {
     _browseTimer?.cancel();
-    if (m.kind != 'cat') return;
-    final id = allCats[m.cat].id;
+    // Search, Settings and the rest aren't groups: the guide goes back to the group you came from
+    final id = m.kind == 'cat' ? allCats[m.cat].id : _homeCat;
     _browseTimer = Timer(const Duration(milliseconds: 220), () {
       if (!mounted || area != Area.menu || id == _catId) return;
+      if (id == _homeCat) {
+        setState(_goHomeCat);
+        return;
+      }
       final i = allCats.indexWhere((c) => c.id == id);
       if (i >= 0) setState(() => _setCategory(i));
     });
+  }
+
+  /// Back to the group you were on before opening the side panel, at the same channel.
+  void _goHomeCat() {
+    _browseTimer?.cancel();
+    if (_catId == _homeCat) return;
+    final i = allCats.indexWhere((c) => c.id == _homeCat);
+    if (i < 0) return;
+    _setCategory(i);
+    if (_homeRow < list.length) {
+      row = _homeRow;
+      top = _homeTop;
+      _fixTop();
+    }
   }
 
   void _scrollMenu() {
@@ -1496,6 +1521,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       case 'ok':
         {
           final m = items[clampI(menuIdx, 0, items.length - 1)];
+          if (m.kind != 'cat') _goHomeCat(); // passing over groups on the way down doesn't change yours
           if (m.kind == 'cat') {
             if (allCats[m.cat].id != _catId) _setCategory(m.cat);
             _closeMenu();
@@ -2977,6 +3003,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   Widget _menu() {
     final items = _menuItems;
     final open = area == Area.menu;
+    final cats = allCats;
+    // the dot sits on the highlighted group right away; on Settings and the like it stays on your group
+    final hi = items[clampI(menuIdx, 0, items.length - 1)];
+    final dotId = !open ? _catId : (hi.kind == 'cat' ? cats[hi.cat].id : _homeCat);
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
@@ -3037,7 +3067,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           margin: const EdgeInsets.only(right: 12),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: m.cat == catIdx ? _guideLook.tag : Colors.transparent,
+                            color: cats[m.cat].id == dotId ? _guideLook.tag : Colors.transparent,
                           ),
                         ),
                       Expanded(
@@ -3048,7 +3078,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                           style: ts(20, w: FontWeight.w500, c: focused ? TP.selText : TP.text),
                         ),
                       ),
-                      if (m.kind == 'cat' && allCats[m.cat].id == '__fav')
+                      if (m.kind == 'cat' && cats[m.cat].id == '__fav')
                         Padding(
                           padding: const EdgeInsets.only(right: 6),
                           child: Image.asset('assets/logo.png', width: 24, height: 24, fit: BoxFit.contain, filterQuality: FilterQuality.medium),

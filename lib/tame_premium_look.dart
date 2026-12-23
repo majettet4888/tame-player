@@ -423,12 +423,12 @@ class GlassTile extends StatelessWidget {
                     left: compact ? -3.0 : -16.0,
                     top: 0,
                     bottom: 0,
-                    width: compact ? 7 : 13,
+                    width: compact ? 5 : 9,
                     child: ColoredBox(color: look.edge), // orange edge on the selected show
                   ),
                 Positioned.fill(child: Padding(
-                  // room for the wide orange edge on the selected show
-                  padding: EdgeInsets.only(left: !focused ? 0 : compact ? 5 : 8),
+                  // room for the orange edge on the selected show
+                  padding: EdgeInsets.only(left: !focused ? 0 : compact ? 4 : 5),
                   child: Align(alignment: compact ? Alignment.center : Alignment.centerLeft, child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,

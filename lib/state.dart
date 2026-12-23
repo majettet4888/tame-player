@@ -310,6 +310,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  (int, int, int)? _catchupKey;
+  int _catchupCount = 0;
+
   int countFor(ChannelGroup c) {
     if (c.id == '__all') {
       if (hiddenGroups.isEmpty) return channels.length;
@@ -317,7 +320,15 @@ class AppState extends ChangeNotifier {
     }
     if (c.id == '__fav') return channels.where((x) => favs.contains(x.id)).length;
     if (c.id == '__recent') return recent.where((id) => byId.containsKey(id)).length;
-    if (c.id == '__catchup') return _listFor(c).length;
+    if (c.id == '__catchup') {
+      // counted once, not on every button press: big channel lists made the side panel slow
+      final key = (identityHashCode(channels), hiddenGroups.length, hiddenCh.length);
+      if (key != _catchupKey) {
+        _catchupKey = key;
+        _catchupCount = _listFor(c).length;
+      }
+      return _catchupCount;
+    }
     return catCounts[c.id] ?? 0;
   }
 
