@@ -923,13 +923,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             _SetItem.header(p.start.isAfter(now) ? 'Coming up' : 'On now'),
             _SetItem.note('${p.title}\n${_dayName(p.start)} ${fmt(p.start)} – ${fmt(p.end)}  ·  ${ch.num} ${app.nameOf(ch)}'),
             if (p.desc.isNotEmpty) _SetItem.note(p.desc),
-            _SetItem(has ? 'Cancel the reminder' : 'Remind me when it starts', has ? 'Set' : 'Starts in ${dur(p.start.difference(now))}',
+            _SetItem(has ? 'Cancel the reminder' : 'Remind me', has ? 'Set' : 'Starts in ${dur(p.start.difference(now))}',
                 (d) {
               app.toggleReminder(ch, p);
               _closeSettings();
               _toast(has ? 'Reminder cancelled' : '★ I\'ll remind you at ${fmt(p.start)}');
             }, button: true),
-            _SetItem('Watch this channel now', live.placeholder ? '' : 'On now: ${live.title}', (d) {
+            _SetItem('Watch now', live.placeholder ? '' : 'On now: ${live.title}', (d) {
               _closeSettings();
               _tune(ch);
             }, button: true),
@@ -1169,7 +1169,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           ? 'Tip: Hold OK on a channel for options like Favorite, Rename, Hide and Lock.'
           : 'Tip: Hold OK or right-click a channel for options like Favorite, Rename, Hide and Lock.'),
       _SetItem.header('Help'),
-      _SetItem('Remote guide', 'What each button does  ›', (d) => _openPage('remote', idx: 0), button: true),
+      _SetItem('Remote guide', '›', (d) => _openPage('remote', idx: 0), button: true),
       _SetItem.header('Starting up'),
       _choice('When the app opens', 'start', 'last', const {'last': 'Last channel', 'guide': 'Guide only'}),
       _SetItem.header('Reminders'),
@@ -2181,7 +2181,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         Image.asset('assets/logo.png', width: 19, height: 19, filterQuality: FilterQuality.medium),
                       if (ch.id == playingId) ...[
                         const SizedBox(width: 6),
-                        PlayMark(size: 22, color: f ? const Color(0xFFC8551B) : TameText.gold),
+                        SizedBox(height: 24, child: PlayMark(size: 24, color: f ? const Color(0xFFC8551B) : TameText.gold)),
                       ],
                     ]),
                     const SizedBox(height: 8),
@@ -2238,8 +2238,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final lit = _remHeld && (b == 'ok' || b == 'right') ? '$b+' : b;
     const names = {'ok': 'OK', 'left': 'Left', 'right': 'Right', 'up': 'Up', 'down': 'Down'};
     Widget cell(String t, int flex, {TextStyle? style}) =>
-        Expanded(flex: flex, child: Padding(padding: const EdgeInsets.only(right: 12), child: Text(t, maxLines: 2, style: style ?? ts(17, c: Colors.white, h: 1.15))));
-    final head = ts(15, w: FontWeight.w700, c: _guideLook.tag);
+        Expanded(flex: flex, child: Padding(padding: const EdgeInsets.only(right: 12), child: Text(t, maxLines: 2, style: style ?? ts(19, c: Colors.white, h: 1.12))));
+    final head = ts(16, w: FontWeight.w700, c: _guideLook.tag);
     return Positioned.fill(
       child: GestureDetector(
         onTap: () => _act('back'),
@@ -2279,7 +2279,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       for (final r in rows)
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
-                          height: 51,
+                          height: 55,
                           margin: const EdgeInsets.only(bottom: 5),
                           padding: const EdgeInsets.only(left: 13),
                           decoration: BoxDecoration(
