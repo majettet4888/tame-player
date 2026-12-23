@@ -218,6 +218,7 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
     final now = DateTime.now();
     if (now.difference(_lastBack).inMilliseconds < 300) return;
     _lastBack = now;
+    _save(); // before the page behind shows, so Resume is there right away
     Navigator.of(context).maybePop();
   }
 
@@ -262,7 +263,7 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
                     gradient: LinearGradient(
                       begin: Alignment.bottomCenter,
                       end: Alignment.topCenter,
-                      colors: [Color(0xF503080F), Color(0x0003080F)],
+                      colors: [Color(0xF50C0C0E), Color(0x000C0C0E)],
                     ),
                   ),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [

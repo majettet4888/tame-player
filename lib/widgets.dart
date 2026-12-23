@@ -117,14 +117,14 @@ class Kbd extends StatelessWidget {
 Widget progressBar(double width, double value) => Container(
       width: width,
       height: 6,
-      decoration: BoxDecoration(color: const Color(0xFF3B5675), borderRadius: BorderRadius.circular(3)),
+      decoration: BoxDecoration(color: const Color(0x66FFFFFF), borderRadius: BorderRadius.circular(3)),
       alignment: Alignment.centerLeft,
       child: FractionallySizedBox(
         widthFactor: value < 0 ? 0.0 : (value > 1 ? 1.0 : value),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(3),
-            gradient: const LinearGradient(colors: [TP.orange, TP.orangeLight]),
+            color: const Color(0xFFF4752A),
           ),
         ),
       ),
