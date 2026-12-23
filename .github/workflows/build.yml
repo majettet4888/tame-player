@@ -5,14 +5,25 @@ on:
 permissions:
   contents: write
 jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, cache: true}
+      - run: flutter create --org com.tameplayer --project-name tame_player --platforms=android . && flutter pub get
+      - run: flutter build apk --release --dart-define=BUILD=0
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: {channel: stable, cache: true}
-      - run: for i in 1 2 3; do sudo apt-get update && sudo timeout 240 apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=5 install -y ninja-build clang cmake pkg-config libgtk-3-dev libmpv-dev mpv libsecret-1-dev xvfb xdotool imagemagick libgl1-mesa-dri openbox pulseaudio libasound2-plugins && break; done
+      - run: for i in 1 2 3; do sudo apt-get update && sudo timeout 240 apt-get -o Acquire::http::Timeout=20 -o Acquire::Retries=5 install -y ninja-build clang cmake pkg-config libgtk-3-dev libmpv-dev mpv ffmpeg libsecret-1-dev xvfb xdotool imagemagick libgl1-mesa-dri openbox pulseaudio libasound2-plugins && break; done
       - run: |
           flutter create --org com.tameplayer --project-name tame_player --platforms=linux .
           cp check/shot_main.dart lib/shot_main.dart
@@ -26,8 +37,9 @@ jobs:
           export FLUTTER_ENGINE_SWITCHES=1 FLUTTER_ENGINE_SWITCH_1=enable-impeller=false
           mkdir -p /tmp/shots
           g(){ xvfb-run -a -s "-screen 0 1280x760x24" env "${@:2}" bash -c "openbox & sleep 1; ./build/linux/x64/profile/bundle/tame_player > /tmp/shots/grad-$1.log 2>&1 & sleep 10; import -window root /tmp/shots/grad-$1.png; pkill tame_player" || true; }
+          python3 check/server.py & sleep 25
           for s in large; do
-            flutter build linux --profile -t lib/shot_main.dart --dart-define=SIZE=$s --dart-define=TVC=$([ $s = xl ] && echo on || echo off) --dart-define=LOOK=$([ $s = small ] && echo sapphire || echo cocoa)
+            flutter build linux --profile -t lib/shot_main.dart --dart-define=APPS=true --dart-define=REMIND=75 --dart-define=SIZE=$s --dart-define=TVC=$([ $s = xl ] && echo on || echo off) --dart-define=LOOK=$([ $s = small ] && echo sapphire || echo cocoa)
             xvfb-run -a -s "-screen 0 1940x1120x24" bash -c "openbox & sleep 1; bash check/shots.sh $s"
           done
       - if: always()
