@@ -73,7 +73,7 @@ class MainActivity : FlutterActivity() {
             ?: pm.getApplicationBanner(pkg) ?: pm.getApplicationIcon(pkg)
         val w0 = if (d.intrinsicWidth > 0) d.intrinsicWidth else 192
         val h0 = if (d.intrinsicHeight > 0) d.intrinsicHeight else 192
-        val k = 480f / maxOf(w0, h0)
+        val k = 640f / maxOf(w0, h0)
         val w = (w0 * k).toInt().coerceAtLeast(1)
         val h = (h0 * k).toInt().coerceAtLeast(1)
         val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

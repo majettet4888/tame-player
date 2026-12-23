@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -205,6 +207,27 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Wide TV pictures fill the whole tile. A square icon sits on a soft blur of its own colors.
+  Widget _picture(Uint8List p) {
+    final d = ByteData.sublistView(p);
+    final wide = p.length > 24 && d.getUint32(16) > d.getUint32(20) * 1.4;
+    if (wide) return Image.memory(p, gaplessPlayback: true, fit: BoxFit.cover, filterQuality: FilterQuality.medium);
+    return Stack(fit: StackFit.expand, children: [
+      Transform.scale(
+        scale: 1.5,
+        child: ImageFiltered(
+          imageFilter: ImageFilter.blur(sigmaX: 26, sigmaY: 26),
+          child: Image.memory(p, gaplessPlayback: true, fit: BoxFit.cover, cacheWidth: 120),
+        ),
+      ),
+      const ColoredBox(color: Color(0x33000000)),
+      Padding(
+        padding: const EdgeInsets.all(22),
+        child: Image.memory(p, gaplessPlayback: true, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+      ),
+    ]);
+  }
+
   Widget _tile(int i) {
     final f = at == i;
     final here = _pkg.containsKey(i);
@@ -215,27 +238,17 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
         _open(i);
       },
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        AnimatedScale(
-          scale: f ? 1.05 : 1,
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          child: Container(
-            width: 272,
-            height: 153,
-            foregroundDecoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: f ? Border.all(color: Colors.white, width: 4) : null,
-            ),
-            decoration: BoxDecoration(
-              gradient: kCharcoal,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: f ? const [BoxShadow(color: Color(0xB3000000), blurRadius: 26, offset: Offset(0, 12))] : null,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(16),
+        SizedBox(
+          width: 272,
+          height: 153,
+          child: Lift3D(
+            focused: f,
+            radius: 18,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(gradient: kCharcoal),
               // the app's own picture from this box; its name when there isn't one
               child: pic != null
-                  ? Image.memory(pic, gaplessPlayback: true, fit: BoxFit.contain, filterQuality: FilterQuality.medium)
+                  ? _picture(pic)
                   : Center(
                       child: Text(_want[i].name,
                           style: ts(26, w: FontWeight.w700, c: here || !ready ? Colors.white : const Color(0x99FFFFFF))),
@@ -243,7 +256,7 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
             ),
           ),
         ),
-        const SizedBox(height: 13),
+        const SizedBox(height: 18),
         Text(here || !ready ? _want[i].name : 'Get ${_want[i].name}',
             style: ts(16, w: f ? FontWeight.w700 : FontWeight.w500, c: f ? Colors.white : TameText.quiet)),
       ]),

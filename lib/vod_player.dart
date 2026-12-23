@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'state.dart';
+import 'tame_premium_look.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -249,7 +250,7 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
                   height: 110,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(color: Color(0xA6050C16), shape: BoxShape.circle),
-                  child: Text('❚❚', style: ts(44, c: Colors.white)),
+                  child: const Icon(Icons.pause_rounded, size: 70, color: Colors.white),
                 ),
               ),
             AnimatedOpacity(
@@ -282,11 +283,25 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: 8),
                     Row(children: [
-                      Text(hms(pos), style: ts(16, c: TP.text)),
-                      const Spacer(),
-                      Text('◀ ▶ 10 sec · ⏪ ⏩ 30 sec · OK pause · BACK saves your spot', style: ts(14, c: TP.dim)),
-                      const Spacer(),
-                      Text(total > Duration.zero ? '-${hms(total - pos)}' : '', style: ts(16, c: TP.text)),
+                      SizedBox(width: 110, child: Text(hms(pos), style: ts(18, w: FontWeight.w600, c: Colors.white))),
+                      Expanded(
+                        child: Center(
+                          child: FittedBox(
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Kbd('◀▶', '10 seconds', labelColor: TameText.about),
+                              const SizedBox(width: 28),
+                              Kbd('OK', playing ? 'Pause' : 'Play', labelColor: TameText.about),
+                              const SizedBox(width: 28),
+                              const Kbd('BACK', 'Stop and save your spot', labelColor: TameText.about),
+                            ]),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 110,
+                        child: Text(total > Duration.zero ? '-${hms(total - pos)}' : '',
+                            textAlign: TextAlign.right, style: ts(18, w: FontWeight.w600, c: Colors.white)),
+                      ),
                     ]),
                   ]),
                 ),
