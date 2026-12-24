@@ -414,8 +414,8 @@ class HoldSense {
   // Android stamps its keys in milliseconds, but Flutter hands them over as if they were microseconds
   static int _at(KeyEvent e) => Platform.isAndroid ? e.timeStamp.inMicroseconds : _clock.elapsedMilliseconds;
 
-  int _start = 0, _down = 0, _n = 0;
-  bool _any = false, _blink = false, _repeated = false;
+  int _start = 0, _down = 0, _up = 0, _n = 0;
+  bool _any = false, _blink = false, _repeated = false, _long = false;
   bool get blink => _blink; // let go faster than a thumb can
   bool repeats = false; // this remote says "still held", so a tap never has to wait to be sure
   bool fired = false; // this press has become a hold
@@ -426,7 +426,9 @@ class HoldSense {
     final t = _at(e);
     final repeat = e is KeyRepeatEvent;
     final gap = (t - _down).abs();
-    isNew = !_any || (!repeat && (_repeated || !(gap < 150 || (gap < 260 && _blink))));
+    // a thumb can lose the button for a moment in the middle of a long press
+    final lost = !repeat && _long && !fired && (t - _up).abs() < 90;
+    isNew = !_any || (!repeat && !lost && (_repeated || !(gap < 150 || (gap < 260 && _blink))));
     if (isNew) {
       _start = t;
       _n = 0;
@@ -441,14 +443,72 @@ class HoldSense {
       _down = t;
     }
     _n++;
-    if (!fired && (repeat || _n >= 4) && t - _start >= 430) {
-      fired = true;
-      return true;
-    }
-    return false;
+    // "still held" is only ever sent after a real hold; a string of quick presses has to last a bit longer
+    return _check(t, repeat ? 330 : 430, repeat || lost || _n >= 4);
   }
 
-  void up(KeyEvent e) => _blink = _at(e) - _down < 25;
+  /// Feed it the release. True when the press turns out to have been a hold all along: a busy box can
+  /// skip every "still held" in between, but the times on the press and the release are still right.
+  bool up(KeyEvent e) {
+    _up = _at(e);
+    _blink = _up - _down < 25;
+    _long = _up - _down > 150;
+    return _check(_up, 480, _up - _down >= 480);
+  }
+
+  /// Another button on the wheel was touched while this one was held (a thumb that slid). Same hold, same clock.
+  bool slip(KeyEvent e) {
+    _up = _at(e);
+    return _check(_up, 430, true);
+  }
+
+  /// How long ago this button was let go, by the times on the buttons themselves.
+  int sinceUp(KeyEvent e) => _at(e) - _up;
+  int get lasted => _up - _start;
+
+  bool _check(int t, int ms, bool sure) {
+    if (fired || !sure || t - _start < ms) return false;
+    return fired = true;
+  }
+}
+
+/// Keeps the highlighted row of a list in the middle of the view. The list moves together with the highlight:
+/// at once while you scroll fast or jump from the last to the first, and with a short glide for a single press.
+class Follow {
+  final ScrollController list = ScrollController();
+  DateTime _last = DateTime(2000);
+  int _at = 0;
+
+  void to(int i, double rowH) {
+    void go() {
+      if (!list.hasClients || !list.position.hasContentDimensions) return;
+      final p = list.position;
+      final t = (i * rowH + rowH / 2 - p.viewportDimension / 2).clamp(0.0, p.maxScrollExtent).toDouble();
+      final now = DateTime.now();
+      final quick = now.difference(_last).inMilliseconds < 260 || (i - _at).abs() > 1;
+      _last = now;
+      _at = i;
+      if (quick) {
+        list.jumpTo(t);
+      } else {
+        list.animateTo(t, duration: const Duration(milliseconds: 120), curve: Curves.easeOut);
+      }
+    }
+
+    if (list.hasClients && list.position.hasContentDimensions) {
+      go(); // before the next frame is drawn, so the highlight never shows without its row
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => go());
+    }
+  }
+
+  /// For a list that is just being put on the screen.
+  void fresh(int i, double rowH) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        _last = DateTime.now();
+        to(i, rowH);
+      });
+
+  void dispose() => list.dispose();
 }
 
 /// A tile with depth: the one you're on rises toward you, with a soft shadow under it and light along the top.
