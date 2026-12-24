@@ -34,5 +34,9 @@ class TvBridge {
 
   /// Opens the listening screen and gives back what was said. null = nothing heard or not available.
   static Future<String?> listen(String prompt) => _call<String>('listen', prompt);
+  static Future<String> maker() async => (await _call<String>('maker') ?? '').toLowerCase();
+
+  /// When and why Android closed the app without being asked. null = it never did.
+  static Future<String?> lastCrash() => _call<String>('lastCrash');
   static Future<bool> canListen() async => await _call<bool>('canListen') ?? false;
 }

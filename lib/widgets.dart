@@ -101,17 +101,41 @@ class StripesPainter extends CustomPainter {
   bool shouldRepaint(covariant StripesPainter o) => o.t != t || o.title != title || o.sub != sub || o.from != from;
 }
 
-/// A small key cap used in the hint bar.
+/// A remote button and what it does.
 class Kbd extends StatelessWidget {
   final String k, label;
   final Color labelColor;
-  const Kbd(this.k, this.label, {super.key, this.labelColor = const Color(0xFFDCE6F4)});
+  const Kbd(this.k, this.label, {super.key, this.labelColor = Colors.white});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         KeyCap(k),
-        const SizedBox(width: 7),
-        Text(label, style: ts(16, c: labelColor)),
+        const SizedBox(width: 10),
+        Text(label, style: ts(20.5, w: FontWeight.w500, c: labelColor)),
       ]);
+}
+
+/// Solid charcoal with a thin light edge: buttons, labels and cards that look the same on every color theme.
+BoxDecoration charcoalBox({double radius = 8, double edge = 1.4, Color line = const Color(0x6BFFFFFF)}) => BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF3B3E45), Color(0xFF24262B)],
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: line, width: edge),
+    );
+
+/// NEW, PREMIERE and the like, the same size as the red LIVE label.
+class NewLabel extends StatelessWidget {
+  final String text;
+  final double size;
+  const NewLabel(this.text, {super.key, this.size = 14});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: size * .5, vertical: size * .12),
+        decoration: charcoalBox(radius: size * .43, edge: 1.2),
+        child: Text(text.toUpperCase(), style: ts(size, w: FontWeight.w700, c: Colors.white)),
+      );
 }
 
 /// A progress bar (orange on dark).
@@ -222,7 +246,15 @@ class FavMark extends StatelessWidget {
 /// Splits a provider tag like "ᴺᵉʷ" or "ᴸᶦᵛᵉ" (tiny raised letters) off the end of a show title.
 /// Returns the clean title and the tag word (NEW, LIVE, …) or null.
 /// Provider names, tidied: "Adul_ Swim" → Adult Swim, "MTV_Classic" → MTV Classic.
-String tidyName(String n) => n
+final _xmas = RegExp(r'^\s*[(\[{|]?\s*(x-?mas|christmas)\s*[)\]}|:]+\s*|\s*[(\[{|]+\s*(x-?mas|christmas)\s*[)\]}|]*\s*$', caseSensitive: false);
+
+/// "(Xmas) Hallmark" → "Hallmark": the tag says nothing about the channel.
+String _noXmas(String n) {
+  final t = n.replaceAll(_xmas, '').trim();
+  return t.isEmpty ? n : t;
+}
+
+String tidyName(String n) => _noXmas(n)
     .replaceAll(RegExp(r'\bAdul_\s*Swim', caseSensitive: false), 'Adult Swim')
     .replaceAll('_', ' ')
     .replaceAll(RegExp(r'\s{2,}'), ' ')
@@ -333,17 +365,18 @@ class KeyCap extends StatelessWidget {
     final ic = icons[held ? k.substring(5) : k];
     final small = k == '♥' || k == 'rw' || k == 'ff';
     return Container(
-      height: 26,
-      padding: EdgeInsets.symmetric(horizontal: ic == null || held ? 8 : 4),
-      decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(7)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (ic == null || held) Text(held ? 'Hold' : k, style: ts(14, w: FontWeight.w800, c: Colors.white)),
+      height: 34,
+      constraints: const BoxConstraints(minWidth: 38),
+      padding: EdgeInsets.symmetric(horizontal: ic == null || held ? 11 : 5),
+      decoration: charcoalBox(),
+      child: Row(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (ic == null || held) Text(held ? 'Hold' : k, style: ts(17.5, w: FontWeight.w800, c: Colors.white)),
         if (held) const SizedBox(width: 2),
         for (final d in ic ?? const <IconData>[])
           // the triangles have a lot of empty space around them: trim it
           SizedBox(
-            width: 18,
-            child: OverflowBox(maxWidth: 40, maxHeight: 40, child: Icon(d, size: small ? 19 : 34, color: Colors.white)),
+            width: 23,
+            child: OverflowBox(maxWidth: 52, maxHeight: 52, child: Icon(d, size: small ? 24 : 43, color: Colors.white)),
           ),
       ]),
     );
@@ -352,43 +385,46 @@ class KeyCap extends StatelessWidget {
 
 /// Knows a held button from quick taps. Most remotes say "still held"; some wheels send a fast
 /// string of separate presses instead, faster and shorter than a thumb can tap.
+/// Goes by when the button was really pressed, not by when a busy screen got around to reading it.
 class HoldSense {
-  // its own clock: the time stamps on key events aren't in the same unit on every system
   static final Stopwatch _clock = Stopwatch()..start();
-  int _start = 0, _last = 0, _down = 0, _n = 0;
-  bool _any = false, _blink = false, _repeated = false, _slow = false;
+  // Android stamps its keys in milliseconds, but Flutter hands them over as if they were microseconds
+  static int _at(KeyEvent e) => Platform.isAndroid ? e.timeStamp.inMicroseconds : _clock.elapsedMilliseconds;
+
+  int _start = 0, _down = 0, _n = 0;
+  bool _any = false, _blink = false, _repeated = false;
+  bool repeats = false; // this remote says "still held", so a tap never has to wait to be sure
   bool fired = false; // this press has become a hold
   bool isNew = false; // the first signal of a press
 
   /// Feed it every down and repeat. True at the moment the press becomes a hold.
   bool down(KeyEvent e) {
-    final t = _clock.elapsedMilliseconds;
+    final t = _at(e);
     final repeat = e is KeyRepeatEvent;
-    final gap = t - _last;
-    final string = _any && !_repeated && (gap < 130 || (gap < 260 && _blink));
-    isNew = !_any || (!repeat && !string);
+    final gap = (t - _down).abs();
+    isNew = !_any || (!repeat && (_repeated || !(gap < 150 || (gap < 260 && _blink))));
     if (isNew) {
       _start = t;
       _n = 0;
       fired = false;
       _repeated = false;
-      _slow = false;
-    } else if (!repeat && gap >= 130) {
-      _slow = true; // could still be a quick thumb: wait for a few more
     }
     _any = true;
-    if (repeat) _repeated = true;
-    if (!repeat) _down = t;
-    _last = t;
+    if (repeat) {
+      _repeated = true;
+      repeats = true;
+    } else {
+      _down = t;
+    }
     _n++;
-    if (!fired && (repeat || _n >= (_slow ? 6 : 4)) && t - _start > 400) {
+    if (!fired && (repeat || _n >= 4) && t - _start >= 430) {
       fired = true;
       return true;
     }
     return false;
   }
 
-  void up(KeyEvent e) => _blink = _clock.elapsedMilliseconds - _down < 25;
+  void up(KeyEvent e) => _blink = _at(e) - _down < 25;
 }
 
 /// A tile with depth: the one you're on rises toward you, with a soft shadow under it and light along the top.

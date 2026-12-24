@@ -22,7 +22,7 @@ import 'xtream.dart';
 
 enum Area { guide, menu, full, settings, dialog, input, side }
 
-const double kChW = 276;
+const double kChW = 300;
 const double _guideInset = 40;
 const double _guideHeroHeight = 278;
 const double _timelineHeight = 38;
@@ -196,7 +196,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     }));
     _applyPlayerProps();
     _subs.add(player.stream.error.listen(_onPlayError));
-    old?.dispose();
+    if (old != null) {
+      // let go of the picture first; throwing it away while it's still on the screen can close the app
+      old.stop();
+      Future.delayed(const Duration(milliseconds: 1500), old.dispose);
+    }
   }
 
   bool _playerReady = false;
@@ -233,6 +237,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     app.addListener(_onApp);
     WidgetsBinding.instance.addObserver(this);
     TvBridge.canListen().then((v) => _canListen = v);
+    TvBridge.maker().then((v) => _maker = v);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onApp());
     Future.delayed(const Duration(seconds: 5), () => _checkUpdate(manual: false));
   }
@@ -248,6 +253,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     _osdTimer?.cancel();
     _toastTimer?.cancel();
     _retryTimer?.cancel();
+    _flipTimer?.cancel();
+    _rightWait?.cancel();
     _remTimer?.cancel();
     _browseTimer?.cancel();
     _inputCtl.dispose();
@@ -291,9 +298,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       if (app.channels.isEmpty) {
         list = [];
         playingId = null;
-        player.stop();
+        _stopPlay();
       } else {
-        _setCategory(0);
+        // opens on the group you were in last time
+        final g = allCats.indexWhere((c) => c.id == app.opt('lastcat_${app.acc?.key}', '__all'));
+        _setCategory(g < 0 ? 0 : g);
+        if (list.isEmpty) _setCategory(0);
         Channel? last;
         for (final c in app.channels) {
           if (c.id == app.lastChannelId) last = c;
@@ -324,7 +334,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _onPlayError(String e) {
-    if (playingId == null || !mounted) return;
+    if (playingId == null || !mounted || (_flipTimer?.isActive ?? false)) return;
     if (!_triedAlt) {
       _triedAlt = true;
       _open(alt: true);
@@ -334,7 +344,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _scheduleReconnect() {
-    if (!mounted || playingId == null || paused) return;
+    if (!mounted || playingId == null || paused || (_flipTimer?.isActive ?? false)) return;
     if (_retries >= 5) {
       // last resort: play it the other way (not straight through the box's video chip)
       if (!_compat) {
@@ -397,7 +407,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         const ChannelGroup('__all', 'All Channels'),
         const ChannelGroup('__fav', 'Favorites'),
         const ChannelGroup('__recent', 'Recently watched'),
-        const ChannelGroup('__catchup', 'Catch-up'),
         ...app.visibleCats,
       ];
 
@@ -463,6 +472,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     win = floor30(cursor);
   }
 
+  /// The app opens on this group next time.
+  void _keepCat() => app.setOpt('lastcat_${app.acc?.key}', _catId);
+
   void _toNow() {
     _past = false;
     cursor = DateTime.now();
@@ -500,7 +512,65 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   DateTime _tuneAt = DateTime(2000);
   Timer? _tuneCardTimer;
 
+  Timer? _flipTimer;
+  int? _flipFrom;
+
+  /// Up and Down in full screen: the name shows at once, but only the channel you land on is loaded.
+  /// Starting every channel you pass on the way was too much for the box.
+  void _flip(Channel ch) {
+    if (!(_flipTimer?.isActive ?? false)) _flipFrom = playingId;
+    _flipTimer?.cancel();
+    _retryTimer?.cancel();
+    setState(() {
+      playingId = ch.id;
+      playError = null;
+      paused = false;
+    });
+    _flipTimer = Timer(const Duration(milliseconds: 380), () {
+      if (!mounted) return;
+      final from = _flipFrom;
+      _flipFrom = null;
+      if (from == ch.id) {
+        setState(() {}); // back where you started: it never stopped
+        return;
+      }
+      playingId = from;
+      _tune(ch);
+      if (area == Area.full) _showOsd();
+    });
+  }
+
+  void _endFlip() {
+    if (!(_flipTimer?.isActive ?? false)) return;
+    _flipTimer!.cancel();
+    playingId = _flipFrom;
+    _flipFrom = null;
+  }
+
+  /// One channel at a time: a new one waits until the one before it has finished opening or closing.
+  String? _want;
+  bool _opening = false;
+  Future<void> _load(String url) async {
+    _want = url;
+    if (_opening) return;
+    _opening = true;
+    while (_want != null && mounted) {
+      final u = _want!;
+      _want = null;
+      try {
+        await player.open(Media(u)).timeout(const Duration(seconds: 6));
+      } catch (_) {}
+    }
+    _opening = false;
+  }
+
+  void _stopPlay() {
+    _want = null;
+    player.stop();
+  }
+
   void _tune(Channel ch) {
+    _endFlip();
     if (app.isLocked(ch) && !_unlocked) {
       _askPin(() => _tune(ch));
       return;
@@ -548,7 +618,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final fmt = app.opt('fmt', 'auto');
     // the chosen format goes first; if it won't play, the other one gets a try
     final ext = (fmt == 'hls') != alt ? 'm3u8' : 'ts';
-    player.open(Media(c.liveUrl(ch.id, ext: ext)));
+    _load(c.liveUrl(ch.id, ext: ext));
   }
 
   void _togglePause() {
@@ -623,7 +693,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _quit() {
-    player.stop();
+    _stopPlay();
     if (Platform.isAndroid || Platform.isIOS) {
       SystemNavigator.pop();
     } else {
@@ -675,7 +745,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   void _openApps() {
     final wasPlaying = playingId != null && !paused;
-    if (wasPlaying) player.stop();
+    if (wasPlaying) _stopPlay();
     _away = true;
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => AppsScreen(look: _guideLook))).then((_) {
       _away = false;
@@ -692,7 +762,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     if (!Platform.isAndroid || _away || playingId == null || paused) return;
     if (s == AppLifecycleState.paused) {
       _retryTimer?.cancel();
-      player.stop();
+      _stopPlay();
     } else if (s == AppLifecycleState.resumed) {
       _open();
     }
@@ -702,7 +772,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     _away = true;
     final wasPlaying = playingId != null && !paused;
     // stop (not just pause) so the movie gets the TV box's video decoder
-    if (wasPlaying) player.stop();
+    if (wasPlaying) _stopPlay();
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => VodScreen(app: app, series: series, look: _guideLook))).then((_) {
       _away = false;
       if (!mounted) return;
@@ -1245,7 +1315,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       }, button: true),
       _SetItem('Sign out of ${app.acc?.name ?? ''}', '', (d) {
         _closeSettings();
-        player.stop();
+        _stopPlay();
         app.removeActive();
       }, button: true),
       _SetItem.header('About'),
@@ -1383,6 +1453,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   bool _canListen = false;
+  String _maker = ''; // who made this box, for the Remote guide
 
   Future<void> _speak() async {
     final t = await TvBridge.listen('Say a channel or show');
@@ -1573,7 +1644,42 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   final HoldSense _rightHold = HoldSense(), _backHold = HoldSense(), _anyHold = HoldSense();
   bool _rightIn = false, _backIn = false; // the press started in the guide
-  (DateTime, DateTime, bool) _rightFrom = (DateTime(2000), DateTime(2000), false);
+  int _rightTaps = 0;
+  Timer? _rightWait;
+
+  void _rightGo() {
+    _rightWait?.cancel();
+    for (; _rightTaps > 0; _rightTaps--) {
+      if (mounted && area == Area.guide) _act('right');
+    }
+  }
+
+  // ---- moving a favorite up or down in your list
+  int? _moving;
+
+  void _moveAct(String a) {
+    final i = list.indexWhere((c) => c.id == _moving);
+    if (i < 0 || a == 'ok' || a == 'back') {
+      setState(() => _moving = null);
+      _toast('★ Your order is saved');
+      return;
+    }
+    final to = clampI(a == 'up' ? i - 1 : a == 'down' ? i + 1 : a == 'pgup' ? i - rows : a == 'pgdn' ? i + rows : i, 0, list.length - 1);
+    if (to == i) return;
+    final ids = [for (final c in list) c.id];
+    ids.insert(to, ids.removeAt(i));
+    _setFavOrder(ids);
+    setState(() {
+      row = to;
+      _fixTop();
+    });
+  }
+
+  void _setFavOrder(List<int> ids) {
+    app.setFavOrder(ids);
+    if (_catId == '__fav') list = app.listFor(allCats[catIdx]);
+  }
+
   String _remBtn = ''; // the button lit up in the Remote guide
   bool _remHeld = false;
 
@@ -1583,6 +1689,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       k == LogicalKeyboardKey.browserBack ||
       k == LogicalKeyboardKey.backspace ||
       k == LogicalKeyboardKey.gameButtonB;
+
+  void _openOrder() => _openPage('favorder', idx: 0);
 
   void _openQuick() => setState(() {
         _panelFrom = Area.guide;
@@ -1599,10 +1707,17 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _backKeyAt = DateTime.now(); // also while it's held, and when it's let go
       if (e is KeyUpEvent) {
         _backHold.up(e);
+        // in the guide a short press acts when it's let go, so holding it never shows the exit message
+        if (_backIn && !_backHold.fired) {
+          _backIn = false;
+          if (area == Area.guide) _act('back');
+          return KeyEventResult.handled;
+        }
       } else {
         final held = _backHold.down(e);
         if (_backHold.isNew) {
-          _backIn = area == Area.guide && _remCh == null && playingId != null && !(list.isEmpty && (app.loading || app.error != null));
+          _backIn = area == Area.guide && _remCh == null && _moving == null;
+          if (_backIn) return KeyEventResult.handled;
         } else {
           // held in the guide: full screen, also from later shows
           if (held && _backIn && area == Area.guide) _goFull(keep: true);
@@ -1646,30 +1761,36 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       }
       return KeyEventResult.handled;
     }
-    // Right: a tap goes to later shows; holding it opens the panel on the right
+    // Right in the guide: one press is the next show, holding it opens the panel on the right.
+    // Nothing moves until the button is let go, so a long press never slides the guide first.
     if (k == LogicalKeyboardKey.arrowRight) {
       if (e is KeyUpEvent) {
         _rightHold.up(e);
+        if (_rightIn && !_rightHold.fired) {
+          _rightTaps++;
+          _rightWait?.cancel();
+          if (_rightHold.repeats) {
+            _rightGo();
+          } else {
+            // could still be a wheel turning one long press into many short ones
+            _rightWait = Timer(const Duration(milliseconds: 130), _rightGo);
+          }
+        }
         return KeyEventResult.handled;
       }
       final held = _rightHold.down(e);
       if (_rightHold.isNew) {
-        _rightIn = area == Area.guide && _remCh == null;
-        _rightFrom = (cursor, win, _past);
+        _rightGo();
+        _rightIn = area == Area.guide && _remCh == null && _moving == null;
       } else if (_rightIn) {
-        if (held && area == Area.guide) {
-          // the first press already moved ahead: put the guide back
-          final (c, w, p) = _rightFrom;
-          cursor = c;
-          win = w;
-          _past = p;
-          _openQuick();
-          return KeyEventResult.handled;
+        _rightWait?.cancel();
+        if (held) {
+          _rightTaps = 0;
+          if (area == Area.guide) _openQuick();
         }
-        if (_rightHold.fired || e is KeyRepeatEvent) return KeyEventResult.handled; // still held
-      } else if (area == Area.full) {
-        return KeyEventResult.handled; // holding it doesn't keep flipping channels
       }
+      if (_rightIn) return KeyEventResult.handled;
+      if (!_rightHold.isNew && area == Area.full) return KeyEventResult.handled; // holding it doesn't keep flipping channels
     }
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     String? a;
@@ -1789,18 +1910,20 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       });
       return;
     }
-    if (playingId != null) return _goFull(keep: true); // Exit is in the side panel
     // nothing left to back out of: a second press within 2 seconds asks, with Stay highlighted
     if (now.difference(_backAt) < const Duration(seconds: 2)) {
       _backAt = DateTime(2000);
-      _showDialog('Exit Tamé Player?', 'Your channel will stop playing.', 'Stay', 'Exit', _quit);
-      return;
+      return _askExit();
     }
     _backAt = now;
     _toast('Press Back again to exit');
   }
 
+  /// Every way out asks first.
+  void _askExit() => _showDialog('Exit Tamé Player?', playingId == null ? '' : 'Your channel will stop playing.', 'Stay', 'Exit', _quit);
+
   void _guideAct(String a) {
+    if (_moving != null) return _moveAct(a);
     final ch = cur;
     final now = DateTime.now();
     if (!_past && cursor.isBefore(now)) cursor = now;
@@ -1858,6 +1981,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (!p.placeholder && !p.end.isAfter(now)) _toast('That show has ended. Playing what\'s on now');
         }
         if (ch.id == playingId) return _goFull();
+        _keepCat();
         _tune(ch); // the preview shows the channel name, so no pop-up needed
         return;
       case 'menu':
@@ -1895,6 +2019,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           if (m.kind != 'cat') _goHomeCat(); // passing over groups on the way down doesn't change yours
           if (m.kind == 'cat') {
             if (allCats[m.cat].id != _catId) _setCategory(m.cat);
+            _keepCat();
             _closeMenu();
           } else if (m.kind == 'settings') {
             _openSettings();
@@ -1903,7 +2028,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             _openInput('search');
           } else if (m.kind == 'exit') {
             _closeMenu();
-            _showDialog('Exit Tamé Player?', 'Your channel will stop playing.', 'Stay', 'Exit', _quit);
+            _askExit();
           } else if (m.kind == 'apps') {
             _closeMenu();
             _openApps();
@@ -1913,6 +2038,16 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           } else {
             _closeMenu();
             _addAccount();
+          }
+        }
+      case 'long':
+        {
+          final m = items[clampI(menuIdx, 0, items.length - 1)];
+          if (m.kind == 'cat' && allCats[m.cat].id == '__fav' && app.favs.isNotEmpty) {
+            _setCategory(m.cat);
+            _closeMenu();
+            _openSettings();
+            _openOrder();
           }
         }
       case 'right':
@@ -1934,12 +2069,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           final d = (a == 'up' || a == 'pgup') ? -1 : 1;
           i = (i + d + list.length) % list.length;
           row = i;
-          _tune(list[i]);
+          _flip(list[i]);
           _showOsd();
         }
       case 'ok':
+        // the bar says OK Options, so with the bar up that's what it does
         if (osd) {
-          setState(() => osd = false);
+          _openPanel('player', ch: playing);
         } else {
           _showOsd();
         }
@@ -1990,6 +2126,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         if (l.isNotEmpty) rows.add((c.id, tidyGroup(c.name), l));
       }
     }
+    // that group adds nothing when every channel in it is already a favorite
+    if (rows.length > 1 && rows.last.$1 != '__fav' && rows.last.$1 != '__recent' && rows.last.$3.every((c) => app.favs.contains(c.id))) rows.removeLast();
     if (rows.isEmpty) return;
     setState(() {
       _shelf = rows;
@@ -2051,7 +2189,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       case 'down':
         if (_shelf.length < 2) return;
         setState(() {
-          shelfRow = (shelfRow + (a == 'up' ? -1 : 1) + _shelf.length) % _shelf.length;
+          final to = clampI(shelfRow + (a == 'up' ? -1 : 1), 0, _shelf.length - 1);
+          if (to == shelfRow) return;
+          shelfRow = to;
           _shelfStart();
         });
       case 'ok':
@@ -2078,61 +2218,49 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final (_, _, l) = _shelf[shelfRow];
     final at = clampI(shelfIdx, 0, l.length - 1);
     final first = math.max(0, at - 3); // the next card always peeks in
-    final c0 = _shade(0), c1 = _guideLook.background.colors.last;
+    const c0 = Color(0xFF0C0C0E); // a plain dark fade: over a show nothing follows the color theme
+    final here = _shelf[shelfRow];
+    final down = _shelf.length > 1 && shelfRow < _shelf.length - 1 ? _shelf[shelfRow + 1].$2 : null;
+    final up = shelfRow > 0 ? _shelf[shelfRow - 1].$2 : null;
     return Positioned(
       left: 0,
       right: 0,
       bottom: 0,
-      height: 316,
+      height: 330,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 1, end: 0),
         duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
-        builder: (context, v, child) => Transform.translate(offset: Offset(0, 316 * v), child: child),
+        builder: (context, v, child) => Transform.translate(offset: Offset(0, 330 * v), child: child),
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               stops: const [0, .26, .6, 1],
-              colors: [c0.withValues(alpha: 0), c0.withValues(alpha: .84), c0.withValues(alpha: .96), c1.withValues(alpha: .98)],
+              colors: [c0.withValues(alpha: 0), c0.withValues(alpha: .84), c0.withValues(alpha: .96), c0],
             ),
           ),
           child: Stack(clipBehavior: Clip.none, children: [
             Positioned(
               left: side,
-              top: 58,
-              child: Row(children: [
-                if (_shelf.length > 1) ...[const KeyCap('▲▼'), const SizedBox(width: 16)],
-                for (var i = 0; i < _shelf.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 28),
-                    child: GestureDetector(
-                      onTap: () => setState(() {
-                        shelfRow = i;
-                        _shelfStart();
-                      }),
-                      child: Text(_shelf[i].$2,
-                          style: ts(i == shelfRow ? 23 : 19,
-                              w: i == shelfRow ? FontWeight.w700 : FontWeight.w500, c: i == shelfRow ? Colors.white : TameText.quiet)),
-                    ),
-                  ),
-              ]),
+              top: 54,
+              child: Text(here.$2, style: ts(28, w: FontWeight.w700, c: Colors.white)),
             ),
             for (var i = math.max(0, first - 1); i < l.length && i < first + 6; i++)
               if (i != at) _shelfCard(l[i], i, side + (i - first) * (w + gap), w, h, false, now),
             _shelfCard(l[at], at, side + (at - first) * (w + gap), w, h, true, now),
-            const Positioned(
+            Positioned(
               left: side,
-              bottom: 16,
+              bottom: 17,
               child: Row(children: [
-                Kbd('◀▶', 'Channels', labelColor: TameText.about),
-                SizedBox(width: 30),
-                Kbd('▲▼', 'Next row', labelColor: TameText.about),
-                SizedBox(width: 30),
-                Kbd('OK', 'Watch', labelColor: TameText.about),
-                SizedBox(width: 30),
-                Kbd('BACK', 'Close', labelColor: TameText.about),
+                const Kbd('◀▶', 'Channels'),
+                if (up != null) ...[const SizedBox(width: 34), Kbd('▲', up)],
+                if (down != null) ...[const SizedBox(width: 34), Kbd('▼', down)],
+                const SizedBox(width: 34),
+                const Kbd('OK', 'Watch'),
+                const SizedBox(width: 34),
+                const Kbd('BACK', 'Close'),
               ]),
             ),
           ]),
@@ -2145,7 +2273,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final p = app.progAt(ch, now);
     final noInfo = p.placeholder;
     final ink = f ? TameText.inkOnWhite : Colors.white;
-    final soft = f ? const Color(0xFF55585F) : TameText.about;
+    final soft = f ? const Color(0xFF33373E) : TameText.about;
     return AnimatedPositioned(
       key: ValueKey('$shelfRow-${ch.id}'),
       duration: const Duration(milliseconds: 170),
@@ -2164,7 +2292,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           ring: !f,
           grow: app.fx == 'off' ? 1 : 1.07,
           child: ColoredBox(
-            color: f ? Colors.white : _shade(.16),
+            color: f ? Colors.white : const Color(0xFF2C2E33),
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               SizedBox(width: 7, child: ColoredBox(color: f ? const Color(0xFFC8551B) : Colors.transparent)),
               Expanded(
@@ -2174,7 +2302,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     Row(children: [
                       ChannelBadge(ch: ch, w: 54, h: 34, fontSize: 13),
                       const SizedBox(width: 9),
-                      Text('${ch.num}', style: ts(16, c: soft)),
+                      Text('${_shelf[shelfRow].$1 == '__fav' ? i + 1 : ch.num}', style: ts(16, w: FontWeight.w500, c: soft)),
                       const Spacer(),
                       if (app.favs.contains(ch.id))
                         Image.asset('assets/logo.png', width: 19, height: 19, filterQuality: FilterQuality.medium),
@@ -2224,20 +2352,20 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   Widget _remoteGuide() {
     const rows = [
-      ('ok', 'OK', 'Watch the channel', 'Show what\'s on', 'Pause or play'),
-      ('ok+', 'Hold OK', 'Channel options', 'Player options', ''),
-      ('left', '◀', 'Earlier shows, then the side panel', 'Channel shelf', 'Back 10 seconds'),
+      ('ok', 'OK', 'Watch, again for full screen', 'Show what\'s on', 'Pause or play'),
+      ('ok+', 'Hold OK', 'Channel options', 'Player options', 'Add a poster to My List'),
+      ('left', '◀', 'Groups', 'Channels', 'Back 10 seconds'),
       ('right', '▶', 'Later shows', 'Last channel', 'Ahead 10 seconds'),
       ('right+', 'Hold ▶', 'Settings and Search', '', ''),
-      ('updown', '▲▼', 'Move through channels', 'Next channel', 'Show the time bar'),
-      ('back', 'BACK', 'Full screen', 'Back to the guide', 'Stop and save your spot'),
-      ('back+', 'Hold BACK', 'Full screen, even from later shows', '', ''),
+      ('updown', '▲▼', 'Move through channels', 'Next channel', 'Down: captions on or off'),
+      ('back', 'BACK', 'Press twice to exit', 'Back to the guide', 'Stop and save your spot'),
+      ('back+', 'Hold BACK', 'Full screen', '', ''),
     ];
     final b = _remBtn == 'up' || _remBtn == 'down' ? 'updown' : _remBtn;
     final lit = _remHeld && (b == 'ok' || b == 'right') ? '$b+' : b;
     const names = {'ok': 'OK', 'left': 'Left', 'right': 'Right', 'up': 'Up', 'down': 'Down'};
-    Widget cell(String t, int flex, {TextStyle? style}) =>
-        Expanded(flex: flex, child: Padding(padding: const EdgeInsets.only(right: 12), child: Text(t, maxLines: 2, style: style ?? ts(19, c: Colors.white, h: 1.12))));
+    Widget cell(String t, int flex, {TextStyle? style, bool on = false}) =>
+        Expanded(flex: flex, child: Padding(padding: const EdgeInsets.only(right: 12), child: Text(t, maxLines: 2, style: style ?? ts(19, w: on ? FontWeight.w600 : FontWeight.w400, c: on ? TameText.inkOnWhite : Colors.white, h: 1.12))));
     final head = ts(16, w: FontWeight.w700, c: _guideLook.tag);
     return Positioned.fill(
       child: GestureDetector(
@@ -2259,7 +2387,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       Text(
                         _remBtn.isEmpty ? 'Press a button to\nlight it up' : '${names[_remBtn]}: ${_remHeld ? 'held' : 'one press'}',
                         textAlign: TextAlign.center,
-                        style: ts(17, w: FontWeight.w600, c: _remBtn.isEmpty ? TameText.about : TameText.gold, h: 1.25),
+                        style: ts(17, w: FontWeight.w600, c: Colors.white, h: 1.25),
                       ),
                     ]),
                   ),
@@ -2269,7 +2397,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 0, 8),
                         child: Row(children: [
-                          const SizedBox(width: 132),
+                          const SizedBox(width: 150),
                           cell('On the guide', 11, style: head),
                           cell('In full screen', 8, style: head),
                           cell('Movies and shows', 9, style: head),
@@ -2278,29 +2406,27 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                       for (final r in rows)
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 150),
-                          height: 55,
+                          height: 58,
                           margin: const EdgeInsets.only(bottom: 5),
-                          padding: const EdgeInsets.only(left: 13),
+                          clipBehavior: Clip.antiAlias,
                           decoration: BoxDecoration(
-                            color: r.$1 == lit ? const Color(0x4DFFFFFF) : const Color(0x12FFFFFF),
+                            color: r.$1 == lit ? Colors.white : const Color(0x12FFFFFF),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: r.$1 == lit ? TameText.gold : Colors.transparent, width: 2),
                           ),
                           child: Row(children: [
-                            SizedBox(width: 132, child: Align(alignment: Alignment.centerLeft, child: KeyCap(r.$2))),
-                            cell(r.$3, 11),
-                            cell(r.$4, 8),
-                            cell(r.$5, 9),
+                            Container(width: 9, color: r.$1 == lit ? const Color(0xFFC8551B) : null),
+                            const SizedBox(width: 9),
+                            SizedBox(width: 148, child: Align(alignment: Alignment.centerLeft, child: KeyCap(r.$2))),
+                            cell(r.$3, 11, on: r.$1 == lit),
+                            cell(r.$4, 8, on: r.$1 == lit),
+                            cell(r.$5, 9, on: r.$1 == lit),
                           ]),
                         ),
-                      const SizedBox(height: 6),
-                      Text('Hold OK on a movie or show poster to add it to My List. Exit is at the bottom of the side panel.',
-                          style: ts(16, c: TameText.about)),
                     ]),
                   ),
                 ]),
               ),
-              const Kbd('BACK', 'Done', labelColor: Colors.white),
+              const Kbd('BACK', 'Done'),
             ]),
           ),
         ),
@@ -2308,57 +2434,76 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  /// A plain remote, nobody's in particular. The button you press turns gold.
+  /// Tamé's own drawing of a remote. The buttons sit where they do on the remote that came with your box.
+  /// The one you press turns orange.
   Widget _remoteDrawing() {
-    Color on(String id) => _remBtn == id ? TameText.gold : const Color(0xFFDDE2E8);
+    const ink = Color(0xFFDDE2E8);
+    final shield = _maker.contains('nvidia');
+    Color on(String id) => _remBtn == id ? TameText.progress : ink;
     Widget arrow(String id, IconData i, Alignment at) => Align(alignment: at, child: Icon(i, size: 44, color: on(id)));
-    Widget dot(IconData i) => Container(
-          width: 40,
-          height: 40,
+    Widget dot(IconData i, [double d = 38]) => Container(
+          width: d,
+          height: d,
           decoration: const BoxDecoration(color: Color(0xFF3A3E45), shape: BoxShape.circle),
-          child: Icon(i, size: 21, color: const Color(0xFFDDE2E8)),
+          child: Icon(i, size: d * .54, color: ink),
         );
+    Widget pair(Widget a, Widget b) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [a, b]),
+        );
+    final ring = Container(
+      width: 140,
+      height: 140,
+      decoration: const BoxDecoration(color: Color(0xFF3A3E45), shape: BoxShape.circle),
+      child: Stack(children: [
+        arrow('up', Icons.arrow_drop_up_rounded, Alignment.topCenter),
+        arrow('down', Icons.arrow_drop_down_rounded, Alignment.bottomCenter),
+        arrow('left', Icons.arrow_left_rounded, Alignment.centerLeft),
+        arrow('right', Icons.arrow_right_rounded, Alignment.centerRight),
+        Center(
+          child: Container(
+            width: 60,
+            height: 60,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: _remBtn == 'ok' ? TameText.progress : const Color(0xFF1D2025), shape: BoxShape.circle),
+            child: Text('OK', style: ts(18, w: FontWeight.w700, c: Colors.white)),
+          ),
+        ),
+      ]),
+    );
+    Widget bar() => Container(height: 17, decoration: BoxDecoration(color: const Color(0xFF3A3E45), borderRadius: BorderRadius.circular(9)));
     return Container(
       width: 176,
       height: 426,
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 16),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(46),
+        borderRadius: BorderRadius.circular(shield ? 30 : 46),
         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF33373E), Color(0xFF17191D)]),
         border: Border.all(color: const Color(0x40FFFFFF)),
         boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 30, offset: Offset(0, 16))],
       ),
-      child: Column(children: [
-        dot(Icons.power_settings_new_rounded),
-        const SizedBox(height: 22),
-        Container(
-          width: 144,
-          height: 144,
-          decoration: const BoxDecoration(color: Color(0xFF3A3E45), shape: BoxShape.circle),
-          child: Stack(children: [
-            arrow('up', Icons.arrow_drop_up_rounded, Alignment.topCenter),
-            arrow('down', Icons.arrow_drop_down_rounded, Alignment.bottomCenter),
-            arrow('left', Icons.arrow_left_rounded, Alignment.centerLeft),
-            arrow('right', Icons.arrow_right_rounded, Alignment.centerRight),
-            Center(
-              child: Container(
-                width: 62,
-                height: 62,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: _remBtn == 'ok' ? TameText.gold : const Color(0xFF1D2025), shape: BoxShape.circle),
-                child: Text('OK', style: ts(18, w: FontWeight.w700, c: _remBtn == 'ok' ? TameText.inkOnWhite : Colors.white)),
-              ),
-            ),
-          ]),
-        ),
-        const SizedBox(height: 22),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          dot(Icons.arrow_back_rounded),
-          dot(Icons.home_outlined),
-        ]),
-        const SizedBox(height: 16),
-        dot(Icons.play_arrow_rounded),
-      ]),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: shield
+            ? [
+                pair(dot(Icons.power_settings_new_rounded, 32), dot(Icons.menu_rounded, 32)),
+                ring,
+                pair(dot(Icons.arrow_back_rounded), dot(Icons.home_outlined)),
+                pair(dot(Icons.fast_rewind_rounded), dot(Icons.fast_forward_rounded)),
+                pair(dot(Icons.play_arrow_rounded), dot(Icons.mic_none_rounded)),
+              ]
+            : [
+                pair(dot(Icons.power_settings_new_rounded, 32), dot(Icons.mic_none_rounded, 32)),
+                ring,
+                pair(dot(Icons.arrow_back_rounded), dot(Icons.home_outlined)),
+                pair(dot(Icons.volume_down_rounded, 34), dot(Icons.volume_up_rounded, 34)),
+                Column(children: [
+                  Row(children: [Expanded(child: bar()), const SizedBox(width: 8), Expanded(child: bar())]),
+                  const SizedBox(height: 8),
+                  Row(children: [Expanded(child: bar()), const SizedBox(width: 8), Expanded(child: bar())]),
+                ]),
+              ],
+      ),
     );
   }
 
@@ -2769,7 +2914,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           // channel line: big gold number, the channel's logo, its name, and a white tag on the one you're watching
-          Text('${ch.num}', maxLines: 1, style: _guideText(32, weight: FontWeight.w700, color: TameText.gold)),
+          Text('${_numOf(ch, cur == null ? -1 : row)}', maxLines: 1, style: _guideText(32, weight: FontWeight.w700, color: TameText.gold)),
           const SizedBox(width: 13),
           if (app.opt('logos', 'on') == 'on' && (ch.icon ?? '').trim().isNotEmpty) ...[
             ChannelBadge(key: ValueKey(ch.id), ch: ch),
@@ -2787,7 +2932,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         ]),
         const SizedBox(height: 6),
         Builder(builder: (context) {
-          final (t0, tag) = splitTag(p.title);
+          final (t0, _) = splitTag(p.title);
           final title = noInfo ? app.nameOf(ch) : t0;
           return Row(children: [
             Flexible(
@@ -2806,7 +2951,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     maxLines: long ? 2 : 1, overflow: TextOverflow.ellipsis, style: long ? big.copyWith(fontSize: 27) : big);
               }),
             ),
-            if (tag != null) ...[const SizedBox(width: 10), Text(tag, style: _guideText(15, weight: FontWeight.w700, color: _guideLook.tag))],
           ]);
         }),
         const SizedBox(height: 6),
@@ -2816,6 +2960,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           Row(children: [
             if (live) _liveBadge(),
             if (live) const SizedBox(width: 10),
+            if (splitTag(p.title).$2 case final t? when !(live && t == 'LIVE')) ...[NewLabel(t), const SizedBox(width: 11)],
             Flexible(
               child: Text.rich(
                 TextSpan(
@@ -3036,8 +3181,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               child: Text(
                 allCats[clampI(catIdx, 0, allCats.length - 1)].id == '__fav'
                     ? 'No favorites yet. Hold OK on a channel (or press F) to add one'
-                    : allCats[clampI(catIdx, 0, allCats.length - 1)].id == '__catchup'
-                        ? "Your provider isn't marking any channels as having catch-up"
                         : allCats[clampI(catIdx, 0, allCats.length - 1)].id == '__recent'
                             ? 'Nothing here yet. Channels you watch will show up here'
                             : 'No channels in this group.',
@@ -3051,30 +3194,28 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   List<Widget> _nowLineSegments(double nowX, int nRows) {
-    final total = rowH * math.min(nRows, math.max(0, list.length - top)); // stop at the last channel
-    double gapTop = 0, gapBottom = 0;
-    var gap = false;
-    if (area == Area.guide && row < list.length && row >= top && row < top + nRows) {
-      final fp = app.progAt(list[row], cursor);
-      final x0 = kChW + fp.start.difference(win).inSeconds / 60 * pxPerMin;
-      final x1 = kChW + fp.end.difference(win).inSeconds / 60 * pxPerMin;
-      if (nowX >= x0 - 4 && nowX <= x1 + 4) {
-        gap = true;
-        gapTop = (row - top) * rowH - 4;
-        gapBottom = (row - top + 1) * rowH + 4;
-      }
-    }
-    Widget seg(double y0, double y1, {bool dot = false}) => Positioned(
-          left: nowX,
-          top: _timelineHeight - 1 + y0,
-          width: 2,
-          height: (y1 - y0).clamp(0, total).toDouble(),
-          child: IgnorePointer(child: dot ? NowLine(accent: _guideLook.accent) : ColoredBox(color: _guideLook.accent.withValues(alpha: .55))),
+    const c = TameText.progress;
+    final n = math.min(nRows, math.max(0, list.length - top)); // stop at the last channel
+    Widget seg(double y0, double y1, double alpha) => Positioned(
+          left: nowX - .5,
+          top: _timelineHeight + y0,
+          width: 3,
+          height: y1 - y0,
+          child: IgnorePointer(child: ColoredBox(color: c.withValues(alpha: alpha))),
         );
-    if (!gap) return [seg(0, total, dot: true)];
     return [
-      if (gapTop > 0) seg(0, gapTop, dot: true),
-      if (gapBottom < total) seg(gapBottom, total),
+      seg(-3, n * rowH, .2),
+      seg(-3, 4, 1),
+      for (var i = 1; i < n; i++) seg(i * rowH - 4, i * rowH + 4, 1),
+      seg(n * rowH - 4, n * rowH, 1),
+      // the marker on top, by the times
+      Positioned(
+        left: nowX - 5,
+        top: _timelineHeight - 11,
+        child: const IgnorePointer(
+          child: SizedBox.square(dimension: 12, child: DecoratedBox(decoration: BoxDecoration(color: c, shape: BoxShape.circle))),
+        ),
+      ),
     ];
   }
 
@@ -3107,7 +3248,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     ]);
   }
 
+  /// In Favorites your channels count 1, 2, 3; everywhere else they keep their own number.
+  int _numOf(Channel ch, int i) => _catId == '__fav' && i >= 0 ? i + 1 : ch.num;
+
   Widget _chCell(Channel ch, int i, bool isCur) {
+    final num = _numOf(ch, i);
+    final fav = app.favs.contains(ch.id);
+    final here = ch.id == playingId;
     return GestureDetector(
       onTap: () => _tapChannel(i),
       onSecondaryTap: () => _openPanel('channel', ch: ch),
@@ -3115,14 +3262,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       child: Padding(
         padding: const EdgeInsets.fromLTRB(0, 4, 8, 4),
         child: GlassChannelCell(
-          current: isCur,
+          current: isCur || _moving == ch.id,
           child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
           Row(children: [
           if (app.opt('nums', 'on') == 'on') ...[
             SizedBox(
-              width: 8.6 * guideScale * math.max(3, '${ch.num}'.length),
+              width: 8.6 * guideScale * math.max(3, '$num'.length),
               // the number turns gold on the row you're on; the name stays white
-              child: Text('${ch.num}',
+              child: Text('$num',
                   maxLines: 1,
                   softWrap: false,
                   textAlign: TextAlign.right,
@@ -3138,19 +3285,24 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           ],
           Expanded(
             child: Text(app.nameOf(ch),
-                maxLines: 2, overflow: TextOverflow.ellipsis, style: _guideText(14 * guideScale, weight: FontWeight.w500)),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: _guideText(13.6 * guideScale, weight: FontWeight.w500).copyWith(height: 1.12)),
           ),
-          if (ch.catchup && ch.id != playingId) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.history_rounded, size: 17 * guideScale, color: TameText.secondary)),
-          if (ch.id == playingId)
+          // the shield, the clock and the play mark each have their own spot, clear of the name
+          if (fav || ch.catchup || here)
             Padding(
               padding: const EdgeInsets.only(left: 6),
-              child: Semantics(label: 'Current playback channel', child: PlayMark(size: 19 * guideScale)),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
+                if (fav) FavMark(size: 16.5 * guideScale),
+                if (fav && (ch.catchup || here)) SizedBox(height: 4 * guideScale),
+                if (ch.catchup || here)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (ch.catchup) Icon(Icons.history_rounded, size: 17 * guideScale, color: TameText.primary),
+                    if (ch.catchup && here) SizedBox(width: 3 * guideScale),
+                    if (here) Semantics(label: 'Current playback channel', child: PlayMark(size: 19 * guideScale)),
+                  ]),
+              ]),
             ),
-          // keeps a long name out from under the corner mark
-          if (app.favs.contains(ch.id) && !ch.catchup && ch.id != playingId) SizedBox(width: 14 * guideScale),
           ]),
-          // favorites: the tiny Tamé logo sits in the top corner, away from the name and the playing dot
-          if (app.favs.contains(ch.id)) Positioned(top: 3, right: -4, child: FavMark(size: 16.5 * guideScale)),
           ]),
         ),
       ),
@@ -3337,7 +3489,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Row(children: [
                         Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(24, w: FontWeight.w700))),
-                        if (tag != null) ...[const SizedBox(width: 10), TagPill(tag, scale: 1.2)],
+                        if (tag != null) ...[const SizedBox(width: 10), NewLabel(tag, size: 13)],
                       ]),
                       const SizedBox(height: 3),
                       if (ch != null)
@@ -3409,71 +3561,40 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   Widget _hints() {
-    if (Platform.isAndroid) {
-      // TV remote buttons
-      return Positioned(
-        left: 0,
-        right: 0,
-        bottom: 0,
-        height: _guideFooterHeight,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: _guideInset),
-          alignment: Alignment.centerLeft,
-          child: const SizedBox(height: 29, child: FittedBox(
-            fit: BoxFit.contain,
-            alignment: Alignment.centerLeft,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Kbd('◀', 'Groups', labelColor: TameText.hint),
-              SizedBox(width: 30),
-              Kbd('▲▼', 'Channels', labelColor: TameText.hint),
-              SizedBox(width: 30),
-              Kbd('▶', 'Later shows', labelColor: TameText.hint),
-              SizedBox(width: 30),
-              Kbd('OK', 'Watch', labelColor: TameText.hint),
-              SizedBox(width: 30),
-              Kbd('Hold OK', 'Options', labelColor: TameText.hint),
-              SizedBox(width: 30),
-              Kbd('Hold ▶', 'Settings', labelColor: TameText.hint),
-              SizedBox(width: 30),
-              Kbd('BACK', 'Full screen', labelColor: TameText.hint),
-            ]),
-          )),
-        ),
-      );
-    }
+    final ch = cur;
+    final full = ch != null && ch.id == playingId && app.progAt(ch, cursor).isLiveAt(DateTime.now());
+    final later = cursor.isAfter(DateTime.now().add(const Duration(minutes: 1)));
+    const gap = SizedBox(width: 30);
     return Positioned(
       left: 0,
       right: 0,
-      bottom: 0,
+      bottom: 3,
       height: _guideFooterHeight,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: _guideInset),
         alignment: Alignment.centerLeft,
-        child: const SizedBox(height: 28, child: FittedBox(
-          fit: BoxFit.contain,
-          alignment: Alignment.centerLeft,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Kbd('◀', 'Groups', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('▲▼', 'Channels', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('▶', 'Later shows', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('OK', 'Watch', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('♥', 'Favorite (F)', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('☰', 'Menu (M)', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('S', 'Search', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('Hold OK', 'Options', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('Hold ▶', 'Settings', labelColor: TameText.hint),
-          SizedBox(width: 26),
-          Kbd('BACK', 'Full screen', labelColor: TameText.hint),
-        ]),
-        )),
+        child: SizedBox(
+          height: 34,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(mainAxisSize: MainAxisSize.min, children: _moving != null
+                ? const [Kbd('▲▼', 'Move this channel'), gap, Kbd('OK', 'Drop it here')]
+                : [
+                    const Kbd('◀', 'Groups'),
+                    gap,
+                    const Kbd('▶', 'Later shows'),
+                    gap,
+                    Kbd('OK', later ? 'Details' : full ? 'Full screen' : 'Watch'),
+                    gap,
+                    const Kbd('Hold OK', 'Options'),
+                    gap,
+                    const Kbd('Hold ▶', 'Settings'),
+                    gap,
+                    Kbd('BACK', later ? 'Back to now' : 'Exit'),
+                  ]),
+          ),
+        ),
       ),
     );
   }
@@ -3613,83 +3734,125 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final nx = app.progAt(ch, p.end);
     final noInfo = p.placeholder;
     final live = p.isLiveAt(now) && !p.placeholder && !nothingOn(p.title);
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(44, 70, 44, 38),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            stops: [0, 0.65, 1],
-            colors: [Color(0xF50C0C0E), Color(0xBF0C0C0E), Color(0x000C0C0E)],
+    final desc = noInfo ? '' : tidyDates(p.desc);
+    final prev = _prevCh;
+    final tag = splitTag(p.title).$2;
+    const inside = 48.0;
+    return Positioned.fill(
+      child: Stack(children: [
+        Positioned(
+          right: 0,
+          top: 0,
+          width: 340,
+          height: 130,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(center: Alignment.topRight, radius: 1.3, colors: [Color(0xB3000000), Color(0x00000000)]),
+            ),
+            child: Align(
+              alignment: Alignment.topRight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 28, inside, 0),
+                child: Text(fmt(now), style: ts(27, w: FontWeight.w500, c: Colors.white)),
+              ),
+            ),
           ),
         ),
-        child: Row(children: [
-          ChannelBadge(ch: ch, w: 110, h: 72, fontSize: 26),
-          const SizedBox(width: 26),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Flexible(
-                  child: Text(noInfo ? 'Channel ${ch.num}' : '${ch.num} · ${app.nameOf(ch)}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(19, c: TameText.quiet)),
-                ),
-                if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 8), child: FavMark(size: 18)),
-              ]),
-              const SizedBox(height: 3),
-              Text(noInfo ? app.nameOf(ch) : splitTag(p.title).$1,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(34, w: FontWeight.w700)),
-              const SizedBox(height: 6),
-              if (noInfo)
-                Text('No guide info', style: ts(18, c: TameText.about))
-              else
-                Row(children: [
-                  if (live) ...[_liveBadge(), const SizedBox(width: 10)],
-                  Text('${fmtRange(p.start, p.end)}  ·  ${leftText(p, now)}', style: ts(18, c: TameText.about)),
-                ]),
-              if (live) Padding(padding: const EdgeInsets.only(top: 10), child: _guideProgress(progress(p, now), width: 640)),
-              if (!noInfo && !identical(nx, p) && !nx.placeholder && nx.title != p.title)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Row(children: [
-                    _whiteTag('NEXT', like: true),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text('${fmt(nx.start)}  ${splitTag(nx.title).$1}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(18, c: TameText.about)),
-                    ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(inside, 96, inside, 0),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, .32, .62, 1],
+                colors: [Color(0x000C0C0E), Color(0xD90C0C0E), Color(0xF20C0C0E), Color(0xFF0C0C0E)],
+              ),
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(padding: const EdgeInsets.only(top: 5), child: ChannelBadge(ch: ch, w: 126, h: 82, fontSize: 32)),
+                const SizedBox(width: 27),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      Text('${ch.num}', style: ts(21, w: FontWeight.w700, c: TameText.gold)),
+                      const SizedBox(width: 10),
+                      if (!noInfo) Flexible(child: Text(app.nameOf(ch), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(21, c: TameText.about))),
+                      if (app.favs.contains(ch.id)) const Padding(padding: EdgeInsets.only(left: 9), child: FavMark(size: 21)),
+                    ]),
+                    Text(noInfo ? app.nameOf(ch) : splitTag(p.title).$1,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(38, w: FontWeight.w700, c: Colors.white, h: 1.25)),
+                    const SizedBox(height: 7),
+                    if (noInfo)
+                      Text('No guide info', style: ts(21, c: TameText.about))
+                    else
+                      Row(children: [
+                        if (live) ...[_liveBadge(), const SizedBox(width: 9)],
+                        if (tag != null && !(live && tag == 'LIVE')) ...[NewLabel(tag), const SizedBox(width: 13)],
+                        Text('${fmtRange(p.start, p.end)}  ·  ${leftText(p, now)}', style: ts(21, c: Colors.white)),
+                      ]),
+                    if (desc.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10, right: 90),
+                        child: Text(desc, maxLines: 2, overflow: TextOverflow.ellipsis, style: ts(19.5, c: TameText.about, h: 1.32)),
+                      ),
+                    if (!noInfo)
+                      Padding(padding: const EdgeInsets.only(top: 12), child: _guideProgress(progress(p, now), width: double.infinity)),
+                    if (!noInfo && !identical(nx, p) && !nx.placeholder && nx.title != p.title)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 11),
+                        child: Row(children: [
+                          _whiteTag('NEXT', like: true),
+                          const SizedBox(width: 11),
+                          Flexible(
+                            child: Text('${fmt(nx.start)}  ${splitTag(nx.title).$1}',
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(21, c: Colors.white)),
+                          ),
+                        ]),
+                      ),
+                    if (paused)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 9),
+                        child: Text('Paused. Press Play to keep watching.', style: ts(19, w: FontWeight.w700, c: TameText.progress)),
+                      ),
                   ]),
                 ),
-              if (paused)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text('Paused. Press Play to keep watching.', style: ts(17, w: FontWeight.w700, c: TP.orangeLight)),
+              ]),
+              const SizedBox(height: 18),
+              const SizedBox(width: double.infinity, height: 1.4, child: ColoredBox(color: Color(0x38FFFFFF))),
+              SizedBox(
+                height: 74,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Kbd('◀', 'Channels'),
+                    const SizedBox(width: 38),
+                    if (prev != null) ...[
+                      const Kbd('▶', 'Last channel'),
+                      const SizedBox(width: 11),
+                      ChannelBadge(ch: prev, w: 46, h: 30, fontSize: 12),
+                      const SizedBox(width: 10),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 260),
+                        child: Text(app.nameOf(prev), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(20.5, w: FontWeight.w500, c: Colors.white)),
+                      ),
+                      const SizedBox(width: 38),
+                    ],
+                    const Kbd('OK', 'Options'),
+                    const SizedBox(width: 38),
+                    const Kbd('BACK', 'Guide'),
+                  ]),
                 ),
+              ),
             ]),
           ),
-          const SizedBox(width: 30),
-          Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Kbd('◀', 'Channels', labelColor: TameText.about),
-            if (_prevCh != null) ...[
-              const SizedBox(height: 12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 300),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const KeyCap('▶'),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text('Last channel: ${app.nameOf(_prevCh!)}',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, c: TameText.about)),
-                  ),
-                ]),
-              ),
-            ],
-          ]),
-        ]),
-      ),
+        ),
+      ]),
     );
   }
 
@@ -3720,12 +3883,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               const SilverPlate(
                 padding: EdgeInsets.fromLTRB(11, 7, 16, 7),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Image(image: AssetImage('assets/logo.png'), width: 36, filterQuality: FilterQuality.medium),
-                  SizedBox(width: 10),
-                  Wordmark(size: 21, onWhite: true),
+                  Image(image: AssetImage('assets/logo.png'), width: 29, filterQuality: FilterQuality.medium),
+                  SizedBox(width: 9),
+                  Wordmark(size: 17, onWhite: true),
                 ]),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 20),
               Text(app.acc?.name ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, w: FontWeight.w600, c: const Color(0xA6FFFFFF))),
             ]),
           ),
@@ -3759,10 +3922,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         ),
                       if (m.kind == 'cat')
                         SizedBox(
-                          width: 24,
+                          width: 36, // the same room as the pictures above, so every name lines up
                           // the same play mark as the guide; darker on the white bar so it still shows
                           child: cats[m.cat].id == dotId
-                              ? PlayMark(size: 21, color: focused ? const Color(0xFFC8551B) : TameText.gold)
+                              ? Align(alignment: Alignment.centerLeft, child: PlayMark(size: 23, color: focused ? const Color(0xFFC8551B) : TameText.gold))
                               : null,
                         ),
                       Expanded(
@@ -4106,52 +4269,62 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   Widget _dialog() {
-    Widget btn(String label, int i) => Expanded(
-          child: GestureDetector(
-            onTap: () {
-              setState(() => dlgIdx = i);
-              _act('ok');
-            },
-            child: AnimatedScale(
-              scale: dlgIdx == i && app.fx != 'off' ? 1.05 : 1,
-              duration: const Duration(milliseconds: 150),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: dlgIdx == i ? Colors.white : const Color(0x00000000),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: dlgIdx == i ? Colors.white : const Color(0x66C9D2DC), width: 1.5),
-                  boxShadow: dlgIdx == i ? const [BoxShadow(color: Color(0x66000020), blurRadius: 14, offset: Offset(0, 6))] : null,
-                ),
-                child: Text(label, style: ts(18, w: FontWeight.w800, c: dlgIdx == i ? TP.selText : TP.text)),
+    Widget btn(String label, int i) {
+      final on = dlgIdx == i;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () {
+            setState(() => dlgIdx = i);
+            _act('ok');
+          },
+          child: AnimatedScale(
+            scale: on && app.fx != 'off' ? 1.04 : 1,
+            duration: const Duration(milliseconds: 150),
+            child: Container(
+              height: 54,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? Colors.white : const Color(0x14FFFFFF),
+                borderRadius: BorderRadius.circular(12),
+                // the one that ends something has a hint of orange
+                border: Border.all(color: on ? Colors.white : (i == 1 ? const Color(0xB3F4752A) : const Color(0x66FFFFFF)), width: 1.6),
+                boxShadow: on ? const [BoxShadow(color: Color(0x80000000), blurRadius: 18, offset: Offset(0, 8))] : null,
               ),
+              child: Text(label, style: ts(20, w: FontWeight.w800, c: on ? TameText.inkOnWhite : Colors.white)),
             ),
           ),
-        );
+        ),
+      );
+    }
+
     return Positioned.fill(
-      child: Container(
-        color: const Color(0x73030A1E),
-        alignment: Alignment.center,
-        child: Container(
-          width: 430,
-          padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
-          decoration: BoxDecoration(
-            gradient: _panelGrad,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0x40C9D2DC)),
-            boxShadow: const [BoxShadow(color: Color(0xB3000014), blurRadius: 60, offset: Offset(0, 24))],
+      child: ColoredBox(
+        color: const Color(0xC7050608), // the screen behind goes dark, so the box owns it
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: .94, end: 1),
+            duration: const Duration(milliseconds: 170),
+            curve: Curves.easeOutCubic,
+            builder: (context, v, child) => Transform.scale(scale: v, child: child),
+            child: Container(
+              width: 480,
+              padding: const EdgeInsets.fromLTRB(38, 34, 38, 34),
+              decoration: charcoalBox(radius: 22, line: const Color(0x47FFFFFF)).copyWith(
+                boxShadow: const [BoxShadow(color: Color(0xCC000000), blurRadius: 60, offset: Offset(0, 24))],
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Image.asset('assets/logo.png', width: 84, filterQuality: FilterQuality.medium),
+                const SizedBox(height: 18),
+                Text(_dlgTitle, textAlign: TextAlign.center, style: ts(27, w: FontWeight.w800, c: Colors.white)),
+                if (_dlgSub.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(_dlgSub, textAlign: TextAlign.center, style: ts(18, c: TameText.about, h: 1.35)),
+                ],
+                const SizedBox(height: 28),
+                Row(children: [btn(_dlgNo, 0), const SizedBox(width: 16), btn(_dlgYes, 1)]),
+              ]),
+            ),
           ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Image.asset('assets/logo.png', width: 52),
-            const SizedBox(height: 10),
-            Text(_dlgTitle, textAlign: TextAlign.center, style: ts(24, w: FontWeight.w800)),
-            const SizedBox(height: 4),
-            Text(_dlgSub, textAlign: TextAlign.center, style: ts(16, c: const Color(0xFFC9D8EE))),
-            const SizedBox(height: 20),
-            Row(children: [btn(_dlgNo, 0), const SizedBox(width: 14), btn(_dlgYes, 1)]),
-          ]),
         ),
       ),
     );
@@ -4210,28 +4383,25 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       final match = RegExp(r'^(●|▶|★|❚❚|♥|♡)\s*').firstMatch(m);
       final icon = match?.group(1) ?? 'ℹ';
       final text = match == null ? m : m.substring(match.end);
-      // clean white bubble, dark letters, the Tamé shield: the same on every color theme
+      // charcoal with soft square corners, down in the corner: the same on every color theme
       card = Container(
-        padding: const EdgeInsets.fromLTRB(14, 9, 24, 9),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 24, offset: Offset(0, 8))],
+        constraints: const BoxConstraints(maxWidth: 520),
+        padding: const EdgeInsets.fromLTRB(20, 17, 26, 17),
+        decoration: charcoalBox(radius: 14, line: const Color(0x40FFFFFF)).copyWith(
+          boxShadow: const [BoxShadow(color: Color(0xA6000000), blurRadius: 30, offset: Offset(0, 12))],
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          FavMark(key: ValueKey(m), size: 28, filled: icon != '♡'),
-          const SizedBox(width: 12),
-          Text(text, style: ts(19, w: FontWeight.w600, c: TameText.inkOnWhite)),
+          FavMark(key: ValueKey(m), size: 38, filled: icon != '♡'),
+          const SizedBox(width: 16),
+          Flexible(child: Text(text, maxLines: 3, style: ts(22, w: FontWeight.w600, c: Colors.white, h: 1.25))),
         ]),
       );
     }
     return Positioned(
-      left: 0,
-      right: 0,
-      top: full ? 30 : null,
-      bottom: full ? null : 52,
+      right: 30,
+      bottom: (_remCh != null ? 210 : 0) + (full ? 34 : 60),
       child: IgnorePointer(
-        child: Center(
+        child: SizedBox(
           child: AnimatedOpacity(
             opacity: m == null ? 0 : 1,
             duration: const Duration(milliseconds: 220),

@@ -50,6 +50,7 @@ class AppState extends ChangeNotifier {
   Map<int, List<Program>> fullGuide = {};
   bool fullGuideLoading = false, fullGuideLoaded = false;
   Set<int> favs = {};
+  List<int> favOrder = []; // favorites you numbered yourself, first to last
   Set<String> hiddenGroups = {};
   Set<int> hiddenCh = {};
   Map<int, String> renames = {};
@@ -125,6 +126,7 @@ class AppState extends ChangeNotifier {
       }
       catCounts = counts;
       favs = {for (final s in _prefs.getStringList('favs_${a.key}') ?? const <String>[]) int.tryParse(s) ?? -1}..remove(-1);
+      favOrder = [for (final x in _prefs.getStringList('favorder_${a.key}') ?? const <String>[]) int.tryParse(x) ?? -1]..removeWhere((x) => !favs.contains(x));
       lastChannelId = _prefs.getInt('last_${a.key}');
       recent = [for (final x in _prefs.getStringList('recent_${a.key}') ?? const <String>[]) int.tryParse(x) ?? -1]..remove(-1);
       hiddenGroups = (_prefs.getStringList('hidden_${a.key}') ?? const <String>[]).toSet();
@@ -231,8 +233,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setFavOrder(List<int> l) {
+    favOrder = l;
+    final a = acc;
+    if (a != null) _prefs.setStringList('favorder_${a.key}', [for (final x in l) '$x']);
+    notifyListeners();
+  }
+
   void clearFavs() {
     favs.clear();
+    setFavOrder([]);
     final a = acc;
     if (a != null) _prefs.setStringList('favs_${a.key}', const []);
     notifyListeners();
@@ -364,6 +374,18 @@ class AppState extends ChangeNotifier {
   List<Channel> listFor(ChannelGroup c) {
     final l = _listFor(c);
     if (c.id == '__recent') return l;
+    if (c.id == '__fav' && favOrder.isNotEmpty) {
+      // your own order first, the rest after it
+      final set = favOrder.toSet();
+      return [
+        for (final id in favOrder) if (byId[id] != null && favs.contains(id)) byId[id]!,
+        ..._sorted([for (final x in l) if (!set.contains(x.id)) x]),
+      ];
+    }
+    return _sorted(l);
+  }
+
+  List<Channel> _sorted(List<Channel> l) {
     final sort = opt('sort', 'provider');
     if (sort == 'az') {
       return [...l]..sort((a, b) => nameOf(a).toLowerCase().compareTo(nameOf(b).toLowerCase()));
@@ -387,7 +409,11 @@ class AppState extends ChangeNotifier {
   }
 
   void toggleFav(int id) {
-    if (!favs.remove(id)) favs.add(id);
+    if (favs.remove(id)) {
+      if (favOrder.contains(id)) setFavOrder([for (final x in favOrder) if (x != id) x]);
+    } else {
+      favs.add(id);
+    }
     final a = acc;
     if (a != null) _prefs.setStringList('favs_${a.key}', [for (final f in favs) '$f']);
     notifyListeners();
