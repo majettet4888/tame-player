@@ -25,7 +25,7 @@ ev KEY_RIGHT 1; sleep .25; ev KEY_DOWN 1; sleep .1; ev KEY_RIGHT 0; sleep .6; ev
 ev KEY_RIGHT 1; sleep .3; ev KEY_RIGHT 0; ev KEY_DOWN 1; sleep .6; ev KEY_DOWN 0; s 6c-slip-roll; k 4
 for x in 60 110 70 120 80 130 60 110 70 120; do ev KEY_RIGHT 1; ev KEY_RIGHT 0; echo "{\"id\":1,\"command\":\"delay\",\"duration\":$x}" >&7; done; sleep 1; s 6d-uneven; k 4
 ev KEY_RIGHT 1; ev KEY_RIGHT 0; sleep .4; ev KEY_DOWN 1; ev KEY_DOWN 0; s 6e-right-down
-hold KEY_BACK; s 7-hold-back 1; k 4; s 8-guide
+ev KEY_BACK 1; sleep .7; ev KEY_BACK 0; s 6f-slow-back 1; sleep 3; ev KEY_BACK 1; sleep 1.7; ev KEY_BACK 0; s 7-hold-back 1; k 4; s 8-guide
 hold KEY_ENTER; s 9-hold-ok; k 4
 hold KEY_RIGHT; k 20 20; k 23; s 10-remote; hold KEY_RIGHT; s 11-remote-right 1; wheel KEY_RIGHT; s 12-remote-wheel 1; k 4; k 4; s 13-guide
 # hold BACK in another app
