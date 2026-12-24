@@ -1,0 +1,24 @@
+
+(com.tameplayer.tame_player:7218): dbind-WARNING **: 16:48:54.652: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+MESA-EGL: warning: DRI3 error: Could not get DRI3 device
+MESA-EGL: warning: Ensure your X server supports DRI3 to get accelerated rendering
+
+(com.tameplayer.tame_player:7218): Atk-CRITICAL **: 16:48:55.807: atk_socket_embed: assertion 'plug_id != NULL' failed
+The Dart VM service is listening on http://127.0.0.1:42741/Ec-mPZ6Er5w=/
+package:media_kit_libs_linux registered.
+[W][16:48:56.040780] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][16:48:56.040840] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+media_kit: VideoOutput: EGL display or context is invalid.
+media_kit: VideoOutput: S/W rendering.
+VideoOutput.Resize
+{handle: 94205485938496, id: 139981909661264, rect: {left: 0, top: 0, width: 1, height: 1}}
+NativeVideoController: Texture ID: 139981909661264
+Failed to open VDPAU backend libvdpau_nvidia.so: cannot open shared object file: No such file or directory
+[W][16:49:04.452810] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][16:49:04.452867] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+[W][16:49:04.657172] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][16:49:04.657234] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+[W][16:49:04.665847] pw.conf      | [          conf.c: 1182 try_load_conf()] can't load config client.conf: No such file or directory
+[E][16:49:04.665902] pw.conf      | [          conf.c: 1215 pw_conf_load_conf_for_context()] can't load config client.conf: No such file or directory
+VideoOutput.Resize
+{handle: 94205485938496, id: 139981909661264, rect: {left: 0, top: 0, width: 1280, height: 720}}

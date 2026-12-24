@@ -1,0 +1,63 @@
+== one
+Sink Input #5
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #14
+	Mute: no
+		media.name = "package:media_kit"
+== two-new-on
+Sink Input #5
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #14
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #15
+	Mute: no
+		media.name = "package:media_kit"
+== moved-left
+Sink Input #5
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #14
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #15
+	Mute: no
+		media.name = "package:media_kit"
+== three
+Sink Input #5
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #14
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #15
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #16
+	Mute: no
+		media.name = "package:media_kit"
+== four
+Sink Input #5
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #14
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #15
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #16
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #17
+	Mute: no
+		media.name = "package:media_kit"
+== left
+Sink Input #5
+	Mute: no
+		media.name = "package:media_kit"
+Sink Input #30
+	Mute: no
+		media.name = "package:media_kit"

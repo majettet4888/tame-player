@@ -1,0 +1,30 @@
+tame: hear 100* mute=no sound=1.175990
+tame: hear 100 mute=yes sound=4.900779 | 101* mute=no sound=0.558832
+tame: hear 100 mute=yes sound=5.012695 | 101* mute=no sound=0.670656
+tame: hear 100* mute=no sound=11.200557 | 101 mute=yes sound=6.858593
+tame: hear 100 mute=yes sound=21.809440 | 101 mute=yes sound=17.467475 | 800* mute=no sound=0.540225
+tame: hear 100 mute=yes sound=21.936902 | 101 mute=yes sound=17.594970 | 800* mute=no sound=0.667634
+tame: hear 100 mute=yes sound=39.300505 | 101 mute=yes sound=34.957601 | 800 mute=yes sound=18.034907 | 5009* mute=no sound=0.480259
+tame: hear 100 mute=yes sound=39.396150 | 101 mute=yes sound=35.053143 | 800 mute=yes sound=18.125829 | 5009* mute=no sound=0.571905
+tame: hear 100 mute=yes sound=62.129705 | 101 mute=yes sound=57.787786 | 800 mute=yes sound=40.860492 | 714* mute=no sound=0.556842
+tame: hear 100 mute=yes sound=62.232514 | 101 mute=yes sound=57.890557 | 800 mute=yes sound=40.963205 | 714* mute=no sound=0.666899
+tame: hear 100 mute=yes sound=69.443737 | 101 mute=yes sound=65.101820 | 800* mute=no sound=48.174479 | 714 mute=yes sound=7.870831
+tame: hear 100 mute=yes sound=77.378583 | 101 mute=yes sound=73.036613 | 3001* mute=no sound=0.503685 | 714 mute=yes sound=15.805558
+tame: hear 100 mute=yes sound=77.499480 | 101 mute=yes sound=73.158750 | 3001* mute=no sound=0.625747 | 714 mute=yes sound=15.927750
+tame: hear 100 mute=yes sound=84.708969 | 101 mute=yes sound=80.367121 | 104* mute=no sound=0.570834 | 714 mute=yes sound=23.136111
+tame: hear 100 mute=yes sound=84.841851 | 101 mute=yes sound=80.499922 | 104* mute=no sound=0.703623 | 714 mute=yes sound=23.268915
+tame: hear 100 mute=yes sound=92.609702 | 101 mute=yes sound=88.267797 | 104 mute=yes sound=8.471543 | 714* mute=no sound=31.036912
+tame: hear 100 mute=yes sound=101.003128 | 101 mute=yes sound=96.661248 | 104 mute=yes sound=16.896688 | 800* mute=no sound=0.634550
+tame: hear 100 mute=yes sound=101.084702 | 101 mute=yes sound=96.742757 | 104 mute=yes sound=16.946456 | 800* mute=no sound=0.686758
+tame: hear 100 mute=yes sound=109.915036 | 101 mute=yes sound=105.573113 | 104 mute=yes sound=25.776798 | 3001* mute=no sound=0.521274
+tame: hear 100 mute=yes sound=110.009471 | 101 mute=yes sound=105.667499 | 104 mute=yes sound=25.871173 | 3001* mute=no sound=0.615641
+tame: hear 100 mute=yes sound=118.256880 | 101 mute=yes sound=113.913560 | 104 mute=yes sound=34.117237 | 108* mute=no sound=0.594747
+tame: hear 100 mute=yes sound=118.375648 | 101 mute=yes sound=114.033770 | 104 mute=yes sound=34.237452 | 108* mute=no sound=0.714947
+tame: hear 100 mute=yes sound=3.961319 | 101 mute=yes sound= | 104 mute=yes sound=42.999080 | 714* mute=no sound=0.576552
+tame: hear 100 mute=yes sound=4.031214 | 101 mute=yes sound= | 104 mute=yes sound=43.071551 | 714* mute=no sound=0.649036
+tame: hear 100 mute=yes sound=13.336157 | 101 mute=yes sound=8.868131 | 104 mute=yes sound=52.380080 | 800* mute=no sound=0.458973
+tame: hear 100 mute=yes sound=13.496205 | 101 mute=yes sound=9.019151 | 104 mute=yes sound=52.533826 | 800* mute=no sound=0.611608
+tame: hear 100 mute=yes sound=23.154783 | 101 mute=yes sound=18.677753 | 104 mute=yes sound=62.192485 | 3001* mute=no sound=0.565031
+tame: hear 100 mute=yes sound=23.258154 | 101 mute=yes sound=18.781101 | 104 mute=yes sound=62.295763 | 3001* mute=no sound=0.668277
+tame: hear 100 mute=yes sound=32.513171 | 101 mute=yes sound=28.036193 | 104 mute=yes sound=71.550884 | 103* mute=no sound=0.557824
+tame: hear 100 mute=yes sound=32.617174 | 101 mute=yes sound=28.140150 | 104 mute=yes sound=71.654827 | 103* mute=no sound=0.661761

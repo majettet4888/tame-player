@@ -1,0 +1,40 @@
+7379
++ date
+Thu Dec 24 16:50:03 UTC 2026
++ head -20
++ pactl info
+Server String: /run/user/1001/pulse/native
+Library Protocol Version: 35
+Server Protocol Version: 35
+Is Local: yes
+Client Index: 34
+Tile Size: 65472
+User Name: runner
+Host Name: runnervmee2he
+Server Name: pulseaudio
+Server Version: 17.0
+Default Sample Specification: s16le 2ch 44100Hz
+Default Channel Map: front-left,front-right
+Default Sink: n
+Default Source: n.monitor
+Cookie: cf16:1885
++ timeout 4 pactl list short sink-inputs
+4	1	31	protocol-native.c	float32le 1ch 44100Hz
+++ pgrep -x tame_player
+++ head -1
++ grep -E 'VmRSS|Threads' /proc/7379/status
+VmRSS:	  790800 kB
+Threads:	56
+7379
++ date
+Thu Dec 24 16:55:26 UTC 2026
++ pactl info
++ head -3
+Server String: /run/user/1001/pulse/native
+Library Protocol Version: 35
+Server Protocol Version: 35
+++ pgrep -x tame_player
+++ head -1
++ grep -E 'VmRSS|Threads' /proc/7379/status
+VmRSS:	 1590928 kB
+Threads:	123
