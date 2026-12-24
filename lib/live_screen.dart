@@ -1972,7 +1972,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       k == LogicalKeyboardKey.numpadEnter ||
       k == LogicalKeyboardKey.gameButtonA;
 
-  final HoldSense _rightHold = HoldSense(), _backHold = HoldSense(), _anyHold = HoldSense(), _okHold = HoldSense();
+  final HoldSense _rightHold = HoldSense(), _backHold = HoldSense(least: 1000), _anyHold = HoldSense(), _okHold = HoldSense();
   bool _rightIn = false, _backIn = false; // the press started in the guide
   int _rightTaps = 0;
   (DateTime, DateTime, bool, int, int) _rightFrom = (DateTime(2000), DateTime(2000), false, 0, 0);
@@ -2337,7 +2337,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       return _askExit();
     }
     _backAt = now;
-    _toast('Press Back again to exit');
+    _toast(_exitNote);
   }
 
   /// Every way out asks first.
@@ -3006,6 +3006,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _dlgYes = yes;
       _dlgYesAct = yesAct;
       area = Area.dialog;
+      toast = null; // the small message makes room for the box right away
       dlgIdx = start;
     });
   }
@@ -4914,6 +4915,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
+  static const _exitNote = 'Press Back again to exit';
+
   Widget _toastWidget() {
     final m = toast;
     final full = _isFull;
@@ -4936,6 +4939,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         ]),
       );
     }
+    if (m == _exitNote) return Positioned.fill(child: IgnorePointer(child: Center(child: card))); // right where the exit box comes up
     return Positioned(
       right: 30,
       // clear of the buttons along the bottom, wherever you are

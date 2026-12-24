@@ -414,6 +414,10 @@ class HoldSense {
   // Android stamps its keys in milliseconds, but Flutter hands them over as if they were microseconds
   static int _at(KeyEvent e) => Platform.isAndroid ? e.timeStamp.inMicroseconds : _clock.elapsedMilliseconds;
 
+  /// How long a press has to last, in milliseconds. Back needs longer: a slow press must never count as a hold.
+  final int? least;
+  HoldSense({this.least});
+
   int _start = 0, _down = 0, _up = 0, _n = 0;
   bool _any = false, _blink = false, _repeated = false, _long = false;
   bool get blink => _blink; // let go faster than a thumb can
@@ -467,7 +471,7 @@ class HoldSense {
   int get lasted => _up - _start;
 
   bool _check(int t, int ms, bool sure) {
-    if (fired || !sure || t - _start < ms) return false;
+    if (fired || !sure || t - _start < (least ?? ms)) return false;
     return fired = true;
   }
 }
@@ -642,7 +646,7 @@ class AskBox extends StatelessWidget {
             scale: on ? 1.04 : 1,
             duration: const Duration(milliseconds: 150),
             child: Container(
-              height: 54,
+              height: 45,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: on ? Colors.white : const Color(0x14FFFFFF),
@@ -651,7 +655,7 @@ class AskBox extends StatelessWidget {
                 border: Border.all(color: on ? Colors.white : (i == 1 ? const Color(0xB3F4752A) : const Color(0x66FFFFFF)), width: 1.6),
                 boxShadow: on ? const [BoxShadow(color: Color(0x80000000), blurRadius: 18, offset: Offset(0, 8))] : null,
               ),
-              child: Text(label, style: ts(20, w: FontWeight.w800, c: on ? const Color(0xFF1A1C20) : Colors.white)),
+              child: Text(label, style: ts(17.5, w: FontWeight.w800, c: on ? const Color(0xFF1A1C20) : Colors.white)),
             ),
           ),
         ),
@@ -667,21 +671,21 @@ class AskBox extends StatelessWidget {
           curve: Curves.easeOutCubic,
           builder: (context, v, child) => Transform.scale(scale: v, child: child),
           child: Container(
-            width: 480,
-            padding: const EdgeInsets.fromLTRB(38, 34, 38, 34),
+            width: 380,
+            padding: const EdgeInsets.fromLTRB(28, 24, 28, 26),
             decoration: charcoalBox(radius: 22, line: const Color(0x47FFFFFF)).copyWith(
               boxShadow: const [BoxShadow(color: Color(0xCC000000), blurRadius: 60, offset: Offset(0, 24))],
             ),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Image.asset('assets/logo.png', width: 84, filterQuality: FilterQuality.medium),
-              const SizedBox(height: 18),
-              Text(title, textAlign: TextAlign.center, style: ts(27, w: FontWeight.w800, c: Colors.white)),
+              Image.asset('assets/logo.png', width: 60, filterQuality: FilterQuality.medium),
+              const SizedBox(height: 12),
+              Text(title, textAlign: TextAlign.center, style: ts(22.5, w: FontWeight.w800, c: Colors.white)),
               if (sub.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(sub, textAlign: TextAlign.center, style: ts(18, c: const Color(0xE6FFFFFF), h: 1.35)),
+                const SizedBox(height: 5),
+                Text(sub, textAlign: TextAlign.center, style: ts(15.5, c: const Color(0xE6FFFFFF), h: 1.35)),
               ],
-              const SizedBox(height: 28),
-              Row(children: [btn(no, 0), const SizedBox(width: 16), btn(yes, 1)]),
+              const SizedBox(height: 20),
+              Row(children: [btn(no, 0), const SizedBox(width: 13), btn(yes, 1)]),
             ]),
           ),
         ),
