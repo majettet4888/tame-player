@@ -503,7 +503,7 @@ String sharp(String url, {bool wide = false}) => url.replaceFirstMapped(
 
 
 /// Captions: big white letters with a soft dark edge, no box behind them.
-SubtitleViewConfiguration captionLook(String size) => SubtitleViewConfiguration(
+SubtitleViewConfiguration captionLook(String size, {double lift = 0}) => SubtitleViewConfiguration(
       style: TextStyle(
         fontFamily: 'Roboto',
         fontSize: const {'m': 38.0, 'xl': 66.0}[size] ?? 52.0,
@@ -519,7 +519,7 @@ SubtitleViewConfiguration captionLook(String size) => SubtitleViewConfiguration(
           Shadow(color: Color(0x99000000), blurRadius: 14),
         ],
       ),
-      padding: const EdgeInsets.fromLTRB(40, 0, 40, 40),
+      padding: EdgeInsets.fromLTRB(40, 0, 40, 40 + lift),
     );
 
 /// The same pop-up message everywhere: charcoal, down in the corner.
