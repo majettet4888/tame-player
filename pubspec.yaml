@@ -15,7 +15,7 @@ dependencies:
   media_kit: ^1.2.6
   media_kit_video: ^2.0.1
   media_kit_libs_video: ^1.0.4
-  archive: ^3.6.1
+  archive: ^4.0.7
 
 # our copy, so starting a channel can never freeze the app (see third_party/media_kit/README.md)
 dependency_overrides:
