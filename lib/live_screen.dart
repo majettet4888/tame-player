@@ -11,6 +11,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'apps_screen.dart';
 import 'login_screen.dart';
 import 'main.dart' show introDone;
+import 'multi_screen.dart';
+import 'shelf_card.dart';
 import 'state.dart';
 import 'tame_premium_look.dart';
 import 'theme.dart';
@@ -97,7 +99,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   final FocusNode _focus = FocusNode();
   final ScrollController _menuScroll = ScrollController();
   final List<StreamSubscription> _subs = [];
-  Timer? _tick, _osdTimer, _toastTimer;
+  Timer? _tick, _osdTimer, _toastTimer, _watchTimer;
 
   Area area = Area.guide;
   int catIdx = 0, menuIdx = 0, row = 0, top = 0, setIdx = 1, dlgIdx = 0;
@@ -236,11 +238,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       setState(() {});
       _checkReminders();
     });
+    _watchTimer = Timer.periodic(const Duration(seconds: 1), (_) => _watch());
     app.addListener(_onApp);
     WidgetsBinding.instance.addObserver(this);
     TvBridge.canListen().then((v) => _canListen = v);
     TvBridge.maker().then((v) => _maker = v);
     TvBridge.lastCrash().then((v) => _crash = v);
+    TvBridge.backOn().then((v) => _backOn = v);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onApp());
     Future.delayed(const Duration(seconds: 5), () => _checkUpdate(manual: false));
   }
@@ -253,6 +257,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       s.cancel();
     }
     _tick?.cancel();
+    _watchTimer?.cancel();
     _osdTimer?.cancel();
     _toastTimer?.cancel();
     _retryTimer?.cancel();
@@ -518,6 +523,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   Timer? _flipTimer;
   int? _flipFrom;
+  DateTime? _flipLast;
 
   /// Up and Down in full screen: the name shows at once, but only the channel you land on is loaded.
   /// Starting every channel you pass on the way was too much for the box.
@@ -530,7 +536,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       playError = null;
       paused = false;
     });
-    _flipTimer = Timer(const Duration(milliseconds: 380), () {
+    // when you keep going one by one, wait until you've really stopped
+    final quick = DateTime.now().difference(_tuneAt).inMilliseconds < 2000 || (_flipLast != null && DateTime.now().difference(_flipLast!).inMilliseconds < 1200);
+    _flipLast = DateTime.now();
+    _flipTimer = Timer(Duration(milliseconds: quick ? 650 : 300), () {
       if (!mounted) return;
       final from = _flipFrom;
       _flipFrom = null;
@@ -566,6 +575,25 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       } catch (_) {}
     }
     _opening = false;
+  }
+
+  // a picture that stands still while it should be playing gets a fresh start
+  Duration _sawAt = Duration.zero;
+  int _still = 0;
+  void _watch() {
+    if (playingId == null || paused || _away || buffering || !hasVideo || playError != null || _opening || (_flipTimer?.isActive ?? false)) {
+      _still = 0;
+      return;
+    }
+    final p = player.state.position;
+    _still = p == _sawAt ? _still + 1 : 0;
+    _sawAt = p;
+    if (_still == 4) _open();
+    if (_still >= 9) {
+      _still = 0;
+      _startPlayer(compat: _compat);
+      _open();
+    }
   }
 
   void _stopPlay() {
@@ -750,6 +778,27 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   bool _away = false; // Movies, TV Shows or Apps is on top
 
+  /// Up to four channels at once, starting with this one. Leaving puts the one you're on in full screen.
+  void _openMulti(Channel ch) {
+    if (app.isLocked(ch) && !_unlocked) return _askPin(() => _openMulti(ch));
+    _endFlip();
+    _retryTimer?.cancel();
+    _stopPlay();
+    final back = playing;
+    final first = [ch, if (back != null && back.id != ch.id) back];
+    _away = true;
+    Navigator.of(context).push<Channel>(MaterialPageRoute(builder: (_) => MultiScreen(app: app, first: first, maxed: _unlocked))).then((c) {
+      _away = false;
+      if (!mounted) return;
+      _focus.requestFocus();
+      final to = c ?? back;
+      if (to == null) return;
+      _tune(to);
+      _guideTo(to);
+      _goFull();
+    });
+  }
+
   void _openApps() {
     final wasPlaying = playingId != null && !paused;
     if (wasPlaying) _stopPlay();
@@ -766,6 +815,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   /// one of your screens. It starts again when you're back.
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) {
+      TvBridge.backOn().then((v) {
+        if (mounted) setState(() => _backOn = v);
+      });
+    }
     if (!Platform.isAndroid || _away || playingId == null || paused) return;
     if (s == AppLifecycleState.paused) {
       _retryTimer?.cancel();
@@ -1158,6 +1212,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             }),
             _choice('Picture', 'fsfit', 'fit', const {'fit': 'Fit', 'fill': 'Fill', 'movie': 'Zoom', 'stretch': 'Stretch'}),
             if (ch != null)
+              _SetItem('Multiview', '›', (d) {
+                _closeSettings();
+                _openMulti(ch);
+              }, button: true, ok: 'Open', help: 'Watch up to four channels at the same time.'),
+            if (ch != null)
               _SetItem(app.favs.contains(ch.id) ? 'Remove from Favorites' : 'Add to Favorites', '', (d) => _toggleFav(ch), button: true),
             if (ch != null)
               _SetItem('Channel options', '›', (d) => setState(() {
@@ -1302,6 +1361,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _SetItem.header('Starting up'),
       _choice('When Tamé opens', 'start', 'last', const {'last': 'Last channel', 'guide': 'Just the guide'},
           help: 'Start on the channel you watched last, or quietly on the guide.'),
+      if (Platform.isAndroid)
+        _SetItem('Hold BACK to return here', _backOn ? 'On' : 'Off', (d) async {
+          if (!await TvBridge.backSettings()) _toast('This device doesn\'t have that setting');
+        },
+            ok: 'Open the TV\'s settings',
+            help: 'In Netflix or any other app, hold BACK to come right back to Tamé. Your TV asks you to allow it. Pick "Hold BACK to return to Tamé" on its list.'),
       _SetItem.header('Reminders'),
       _choice('Remind me', 'remindlead', '1', const {'1': 'At start', '2': '2 min early', '5': '5 min early', '10': '10 min early'},
           help: 'When the reminder comes up before a show.'),
@@ -1419,6 +1484,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   String? _crash;
+  bool _backOn = false;
   bool _checked = false;
 
   void _introSample(String w) {
@@ -2427,10 +2493,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   Widget _shelfCard(Channel ch, int i, double x, double w, double h, bool f, DateTime now) {
-    final p = app.progAt(ch, now);
-    final noInfo = p.placeholder;
-    final ink = f ? TameText.inkOnWhite : Colors.white;
-    final soft = f ? const Color(0xFF33373E) : TameText.about;
     return AnimatedPositioned(
       key: ValueKey('$shelfRow-${ch.id}'),
       duration: const Duration(milliseconds: 170),
@@ -2444,62 +2506,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           setState(() => shelfIdx = i);
           if (f) _shelfAct('ok');
         },
-        child: Lift3D(
+        child: ShelfCard(
+          app: app,
+          ch: ch,
+          number: _shelf[shelfRow].$1 == '__fav' ? i + 1 : ch.num,
+          playing: ch.id == playingId,
           focused: f,
-          ring: !f,
-          grow: app.fx == 'off' ? 1 : 1.07,
-          child: ColoredBox(
-            color: f ? Colors.white : const Color(0xFF2C2E33),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SizedBox(width: 7, child: ColoredBox(color: f ? const Color(0xFFC8551B) : Colors.transparent)),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(9, 12, 14, 10),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      ChannelBadge(ch: ch, w: 54, h: 34, fontSize: 13),
-                      const SizedBox(width: 9),
-                      Text('${_shelf[shelfRow].$1 == '__fav' ? i + 1 : ch.num}', style: ts(16, w: FontWeight.w500, c: soft)),
-                      const Spacer(),
-                      if (app.favs.contains(ch.id))
-                        Image.asset('assets/logo.png', width: 19, height: 19, filterQuality: FilterQuality.medium),
-                      if (ch.id == playingId) ...[
-                        const SizedBox(width: 6),
-                        SizedBox(height: 24, child: PlayMark(size: 24, color: f ? const Color(0xFFC8551B) : TameText.gold)),
-                      ],
-                    ]),
-                    const SizedBox(height: 8),
-                    Text(app.nameOf(ch), maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(15, c: soft)),
-                    const SizedBox(height: 2),
-                    Text(noInfo ? 'No guide info' : splitTag(p.title).$1,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(18, w: FontWeight.w700, c: ink)),
-                    const Spacer(),
-                    if (!noInfo)
-                      Row(children: [
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(2),
-                            child: SizedBox(
-                              height: 4,
-                              child: ColoredBox(
-                                color: f ? const Color(0xFFD9DBE0) : const Color(0x4DFFFFFF),
-                                child: FractionallySizedBox(
-                                  alignment: Alignment.centerLeft,
-                                  widthFactor: progress(p, now).clamp(0.0, 1.0).toDouble(),
-                                  child: const ColoredBox(color: TameText.progress),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(leftText(p, now), style: ts(13.5, c: soft)),
-                      ]),
-                  ]),
-                ),
-              ),
-            ]),
-          ),
+          now: now,
         ),
       ),
     );
@@ -3576,6 +3589,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           _onInputChanged(title);
         }),
       ],
+      (Icons.grid_view_rounded, 'Multiview', null, () {
+        _closeSettings();
+        _openMulti(ch);
+      }),
       if (fav && _catId == '__fav' && list.length > 1) ...[
         (Icons.swap_vert_rounded, 'Move', null, () {
           _closeSettings();
@@ -4535,67 +4552,19 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  Widget _dialog() {
-    Widget btn(String label, int i) {
-      final on = dlgIdx == i;
-      return Expanded(
-        child: GestureDetector(
-          onTap: () {
+  Widget _dialog() => Positioned.fill(
+        child: AskBox(
+          title: _dlgTitle,
+          sub: _dlgSub,
+          no: _dlgNo,
+          yes: _dlgYes,
+          at: dlgIdx,
+          onTap: (i) {
             setState(() => dlgIdx = i);
             _act('ok');
           },
-          child: AnimatedScale(
-            scale: on && app.fx != 'off' ? 1.04 : 1,
-            duration: const Duration(milliseconds: 150),
-            child: Container(
-              height: 54,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: on ? Colors.white : const Color(0x14FFFFFF),
-                borderRadius: BorderRadius.circular(12),
-                // the one that ends something has a hint of orange
-                border: Border.all(color: on ? Colors.white : (i == 1 ? const Color(0xB3F4752A) : const Color(0x66FFFFFF)), width: 1.6),
-                boxShadow: on ? const [BoxShadow(color: Color(0x80000000), blurRadius: 18, offset: Offset(0, 8))] : null,
-              ),
-              child: Text(label, style: ts(20, w: FontWeight.w800, c: on ? TameText.inkOnWhite : Colors.white)),
-            ),
-          ),
         ),
       );
-    }
-
-    return Positioned.fill(
-      child: ColoredBox(
-        color: const Color(0xC7050608), // the screen behind goes dark, so the box owns it
-        child: Center(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(begin: .94, end: 1),
-            duration: const Duration(milliseconds: 170),
-            curve: Curves.easeOutCubic,
-            builder: (context, v, child) => Transform.scale(scale: v, child: child),
-            child: Container(
-              width: 480,
-              padding: const EdgeInsets.fromLTRB(38, 34, 38, 34),
-              decoration: charcoalBox(radius: 22, line: const Color(0x47FFFFFF)).copyWith(
-                boxShadow: const [BoxShadow(color: Color(0xCC000000), blurRadius: 60, offset: Offset(0, 24))],
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Image.asset('assets/logo.png', width: 84, filterQuality: FilterQuality.medium),
-                const SizedBox(height: 18),
-                Text(_dlgTitle, textAlign: TextAlign.center, style: ts(27, w: FontWeight.w800, c: Colors.white)),
-                if (_dlgSub.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(_dlgSub, textAlign: TextAlign.center, style: ts(18, c: TameText.about, h: 1.35)),
-                ],
-                const SizedBox(height: 28),
-                Row(children: [btn(_dlgNo, 0), const SizedBox(width: 16), btn(_dlgYes, 1)]),
-              ]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _loadingPanel() {
     final err = app.error;

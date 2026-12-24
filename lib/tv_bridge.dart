@@ -36,6 +36,9 @@ class TvBridge {
 
   /// Opens the listening screen and gives back what was said. null = nothing heard or not available.
   static Future<String?> listen(String prompt) => _call<String>('listen', prompt);
+  /// Holding BACK in another app brings you back here, once you've turned it on in the box's settings.
+  static Future<bool> backOn() async => await _call<bool>('backOn') ?? false;
+  static Future<bool> backSettings() async => await _call<bool>('backSettings') ?? false;
   static Future<bool> mayInstall() async => await _call<bool>('mayInstall') ?? false;
   static Future<bool> install(String path) async => await _call<bool>('install', path) ?? false;
   static Future<String?> cacheDir() => _call<String>('cacheDir');

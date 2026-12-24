@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back_service_name">Hold BACK to return to Tamé</string>
+    <string name="back_service_about">When you are in another app, hold the BACK button to come back to Tamé Player. It only listens for the BACK button. It cannot see your screen and it saves nothing.</string>
+</resources>
