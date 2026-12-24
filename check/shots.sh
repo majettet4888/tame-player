@@ -23,6 +23,7 @@ k Right Right Right; shot 04-taps-right
 k Escape; k Escape; shot 05-toast .4; k Escape; shot 06-exit 1; k Escape
 # flipping fast in full screen: 60 presses, then one at a time
 k Return; sleep 1; for x in $(seq 60); do xdotool key Down; sleep .06; done; shot 07-flip 3; for x in $(seq 14); do xdotool key Up; sleep .5; done; shot 08-flip2 3; pgrep tame_player >> /tmp/shots/alive.log || echo DEAD-after-flip >> /tmp/shots/alive.log
+(date; pactl info | head -20; timeout 4 pactl list short sink-inputs; grep -E 'VmRSS|Threads' /proc/$(pgrep -x tame_player | head -1)/status) >> /tmp/shots/alive.log 2>&1
 k Right; shot 09-info 1.5
 k Left; shot 10-shelf 2; k Down; shot 12-shelf-fav 2; k Down; shot 13-shelf-group 2; k Right; k Return; shot 15-picked 2; k Escape; shot 18-guide 1
 # settings
@@ -30,6 +31,12 @@ hold Right; k Return; sleep .4; shot 20-settings; k Down; k Return; shot 20b-pic
 n 6 Up; shot 24c-end; k Return; shot 24d-advanced; n 5 Down; shot 24e-adv2; k Escape; n 6 Up; shot 24f; k Return; shot 24g-backup 1; k Down; k Return; shot 24h-restore 1; k Escape; k Escape; sleep .5; shot 24i-menu; k Down Down; k Return; shot 25-remote; k Left; shot 26-left 1; k Escape; k Up; k Return; shot 26b-search 1; k Escape; shot 26c-back 1; k Escape
 menu; shot 27-menu; k Return; sleep 1; menu; k Up; k Return; sleep 1; hold Return; shot 28-fav-bar; k Escape; shot 28b-favs
 hold Return; shot 29-options; k BackSpace; sleep .5
+# multiview
+n 40 Page_Up; k Return; sleep 2; hold Return; k Left Left; shot 60-bar 1; n 7 Left; for x in 1 2 3 4 5 6 7 8; do :; done; k BackSpace; sleep .5
+k Return; sleep .5; hold Return; k Down Down Down; shot 60b-options 1; k Return; shot 61-multi 2; k Return; shot 62-two 5; k Right; shot 63-right 1; k Return; shot 64-menu 1; k Return; sleep 1; k Down; k Right Right; k Return; shot 65-three 6; k Return Return; sleep 1; k Down; k Right Right Right; k Return; shot 66-four 7; k Return Right Right Return; shot 67-bigger 2; k Return Right Right Right Return; shot 68-full 2; k Escape; shot 69-back 1; k Escape; shot 6a-leave 1; k Right Return; shot 6b-left 5
+(date; pactl info | head -3; grep -E 'VmRSS|Threads' /proc/$(pgrep -x tame_player | head -1)/status) >> /tmp/shots/alive.log 2>&1
+pkill tame_player; pulseaudio -k; sleep 1; pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink sink_name=n; pactl set-default-sink n; $APP >> /tmp/shots/app-$S.log 2>&1 &
+sleep 16; place 1
 # movies, shows, apps
 menu; n 3 Up; k Return; shot 30-movies 6; k Right Right; shot 31-movies-right 2; k Up; k Left; k Return; shot 33-drop 1; k Escape; k Right; k Return; sleep .5; xdotool type --delay 90 harbor; shot 34-search 2; k Down; shot 35-results 1; k Return; shot 36-detail 3; k Return; sleep 5; k Down; shot 37-movie 1.5; n 5 Right; shot 38-skip .3; sleep 3; k Escape
 pkill tame_player; sleep 1; $APP >> /tmp/shots/app-$S.log 2>&1 & 

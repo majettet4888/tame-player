@@ -8,7 +8,7 @@ if not os.path.exists(D+'/wide.ts'):
     ff('-f','lavfi','-i','testsrc2=s=1280x720:r=30','-f','lavfi','-i','sine=440','-f','lavfi','-i','sine=880','-map','0:v','-map','1:a','-map','2:a','-metadata:s:a:0','language=eng','-metadata:s:a:1','language=spa','-t','120','-c:v','libx264','-preset','ultrafast','-g','30','-pix_fmt','yuv420p','-c:a','aac',D+'/wide.ts')
     ff('-f','lavfi','-i','testsrc2=s=640x480:r=30','-f','lavfi','-i','sine=300','-t','120','-c:v','libx264','-preset','ultrafast','-g','30','-pix_fmt','yuv420p','-c:a','aac',D+'/square.ts')
     open(D+'/c.srt','w').write(''.join(f'{i+1}\n00:0{i*3//60}:{i*3%60:02d},000 --> 00:0{(i*3+2)//60}:{(i*3+2)%60:02d},900\nI told you the ferry leaves at nine.\nYou should have been there.\n\n' for i in range(66)))
-    ff('-stream_loop','1','-i',D+'/wide.ts','-i',D+'/c.srt','-map','0:v','-map','0:a:0','-map','1:s','-c:v','copy','-c:a','copy','-c:s','mov_text','-metadata:s:s:0','language=eng','-t','200','-movflags','+faststart',D+'/movie.mp4')
+    ff('-stream_loop','1','-i',D+'/wide.ts','-i',D+'/c.srt','-map','0:v','-map','0:a:0','-map','1:s','-vf','scale=960:540,fps=24','-c:v','libx264','-preset','ultrafast','-crf','30','-g','60','-c:a','copy','-c:s','mov_text','-metadata:s:s:0','language=eng','-t','200','-movflags','+faststart',D+'/movie.mp4')
 now=int(time.time()); h=now-now%1800
 def e(s): return base64.b64encode(s.encode()).decode()
 CATS=[('1','US Entertainment'),('2','NHL Center Ice (Sports)'),('3','NFL Sunday Ticket / RedZone (Sports)'),('4','Christmas 24/7'),('5','Jamaican / Caribbean'),('6','Xite Music')]
@@ -47,7 +47,7 @@ class H(BaseHTTPRequestHandler):
         J=lambda o:self.out(json.dumps(o).replace('127.0.0.1:8099',self.headers.get('Host','127.0.0.1:8099')).encode())
         if p=='/player_api.php':
             a=q.get('action')
-            if not a: return J(dict(user_info=dict(auth=1,exp_date=str(now+86400*200),active_cons='0',max_connections='2'),server_info={}))
+            if not a: return J(dict(user_info=dict(auth=1,exp_date=str(now+86400*200),active_cons='0',max_connections='4'),server_info={}))
             if a=='get_live_categories': return J([dict(category_id=i,category_name=n) for i,n in CATS])
             if a=='get_live_streams': return J([dict(num=i,name=n,stream_id=i,category_id=c,stream_icon=f'http://127.0.0.1:8099/l/{l}.png' if l else '',tv_archive=arc,epg_channel_id=f'c{i}') for i,n,c,l,arc in CH])
             if a in('get_simple_data_table','get_short_epg'): return J(dict(epg_listings=[dict(start_timestamp=str(s),stop_timestamp=str(t),title=e(n),description=e(d)) for s,t,n,d in epg(int(q['stream_id']))]))
