@@ -22,8 +22,6 @@ class ShelfCard extends StatelessWidget {
     final f = focused;
     final p = app.progAt(ch, now);
     final noInfo = p.placeholder;
-    final nx = noInfo ? p : app.progAt(ch, p.end);
-    final next = noInfo || nx.placeholder || identical(nx, p) ? null : nx;
     final ink = f ? TameText.inkOnWhite : Colors.white;
     final soft = f ? const Color(0xFF33373E) : TameText.about;
     final m = math.max(0, (p.end.difference(now).inSeconds / 60).ceil());
@@ -79,10 +77,6 @@ class ShelfCard extends StatelessWidget {
                         const SizedBox(width: 10),
                         Text(left, style: ts(13.5, c: soft)),
                       ]),
-                    if (next != null) ...[
-                      const SizedBox(height: 3),
-                      Text('Next: ${splitTag(next.title).$1}', maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(13.5, w: FontWeight.w500, c: soft)),
-                    ],
                   ]),
                 ),
               ),

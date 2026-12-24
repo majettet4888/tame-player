@@ -124,38 +124,24 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    /** The last few times the app closed by itself, the newest first, and what Android says about them. */
-    private fun lastCrash(): List<Map<String, Any?>> {
-        if (android.os.Build.VERSION.SDK_INT < 30) return emptyList()
+    /** The last time the app closed by itself, and what Android says about it. */
+    private fun lastCrash(): String? {
+        if (android.os.Build.VERSION.SDK_INT < 30) return null
         val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
         val bad = mapOf(
-            android.app.ApplicationExitInfo.REASON_CRASH to "app",
-            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE to "video",
+            android.app.ApplicationExitInfo.REASON_CRASH to "app error",
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE to "video error",
             android.app.ApplicationExitInfo.REASON_ANR to "froze",
-            android.app.ApplicationExitInfo.REASON_LOW_MEMORY to "memory",
-            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "power",
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY to "box ran out of memory",
+            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "used too much power",
         )
         // running out of memory while it's in the background is normal, so only what happened on screen counts
-        val list = am.getHistoricalProcessExitReasons(packageName, 0, 16).filter {
+        val e = am.getHistoricalProcessExitReasons(packageName, 0, 12).firstOrNull {
             bad.containsKey(it.reason) && it.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
-        }.take(5)
-        val day = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US)
-        return list.mapIndexed { i, e ->
-            mapOf(
-                "when" to day.format(java.util.Date(e.timestamp)),
-                "why" to bad[e.reason],
-                "code" to "Android ${android.os.Build.VERSION.RELEASE}, signal ${e.status}, ${e.rss / 1024} MB",
-                "trace" to if (i == 0) trace(e) else null,
-            )
-        }
+        } ?: return null
+        val t = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US).format(java.util.Date(e.timestamp))
+        return t + ": " + bad[e.reason] + (if (e.status != 0) " " + e.status else "")
     }
-
-    /** The names of the parts that were running when it stopped. Nothing else is taken out: no addresses, no channel names. */
-    private fun trace(e: android.app.ApplicationExitInfo): String? = try {
-        if (e.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE && android.os.Build.VERSION.SDK_INT >= 31)
-            e.traceInputStream?.use { Tombstone(it.readBytes()).short() }
-        else null
-    } catch (x: Throwable) { null }
 
     // ---- other apps
 

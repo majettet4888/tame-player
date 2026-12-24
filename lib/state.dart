@@ -360,16 +360,6 @@ class AppState extends ChangeNotifier {
 
   // ---------------- simple saved options ----------------
   String opt(String key, String def) => _prefs.getString('opt_$key') ?? def;
-  /// What you were doing last, so the page about a crash can say it. Never an address or a login.
-  void did(String what) {
-    if (what == _didNow) return;
-    _didNow = what;
-    _prefs.setString('did', what);
-  }
-
-  String _didNow = '';
-  late final String didBefore = _prefs.getString('did') ?? '';
-
   void setOpt(String key, String v) {
     _prefs.setString('opt_$key', v);
     if (key == 'shift' || key == 'days') {
@@ -583,7 +573,7 @@ class AppState extends ChangeNotifier {
     lastChannelId = id;
     recent.remove(id);
     recent.insert(0, id);
-    if (recent.length > 15) recent = recent.sublist(0, 15); // the shelf shows the newest five
+    if (recent.length > 15) recent = recent.sublist(0, 15);
     final a = acc;
     if (a != null) {
       _prefs.setInt('last_${a.key}', id);

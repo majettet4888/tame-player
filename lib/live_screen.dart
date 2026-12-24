@@ -12,7 +12,6 @@ import 'apps_screen.dart';
 import 'login_screen.dart';
 import 'main.dart' show introDone;
 import 'multi_screen.dart';
-import 'search_match.dart';
 import 'shelf_card.dart';
 import 'state.dart';
 import 'tame_premium_look.dart';
@@ -98,7 +97,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   late VideoController vc;
   late final AnimationController stripes;
   final FocusNode _focus = FocusNode();
-  final Follow _menuScroll = Follow();
+  final ScrollController _menuScroll = ScrollController();
   final List<StreamSubscription> _subs = [];
   Timer? _tick, _osdTimer, _toastTimer, _watchTimer;
 
@@ -248,7 +247,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     WidgetsBinding.instance.addObserver(this);
     TvBridge.canListen().then((v) => _canListen = v);
     TvBridge.maker().then((v) => _maker = v);
-    _didBefore = app.didBefore;
     TvBridge.lastCrash().then((v) => _crash = v);
     TvBridge.backOn().then((v) => _backOn = v);
     WidgetsBinding.instance.addPostFrameCallback((_) => _onApp());
@@ -316,14 +314,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         _stopPlay();
       } else {
         // opens on the group you were in last time
-        final g = allCats.indexWhere((c) => c.id == _savedCat);
+        final g = allCats.indexWhere((c) => c.id == app.opt('lastcat_${app.acc?.key}', '__all'));
         _setCategory(g < 0 ? 0 : g);
         if (list.isEmpty) _setCategory(0);
-        if (area == Area.menu) {
-          // the side panel was opened before the channels were in
-          _homeCat = _catId;
-          _homeRow = _homeTop = 0;
-        }
         Channel? last;
         for (final c in app.channels) {
           if (c.id == app.lastChannelId) last = c;
@@ -331,7 +324,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         last ??= app.channels.first;
         if (app.opt('start', 'last') == 'last') {
           final ch = last;
-          _first = ch;
           if (introDone.value) {
             _tune(ch);
           } else {
@@ -494,7 +486,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   /// The app opens on this group next time.
-  String get _savedCat => app.opt('lastcat_${app.acc?.key}', '__all');
   void _keepCat() => app.setOpt('lastcat_${app.acc?.key}', _catId);
 
   void _toNow() {
@@ -610,10 +601,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   // a picture that stands still while it should be playing gets a fresh start
   Duration _sawAt = Duration.zero;
   int _still = 0;
-  Channel? _first; // the channel to start with; tried again if something got in the way
   void _watch() {
-    final f = _first;
-    if (f != null && playingId == null && introDone.value && !_away && area != Area.input) _tune(f);
     if (playingId == null || paused || _away || buffering || !hasVideo || playError != null || _opening || (_flipTimer?.isActive ?? false)) {
       _still = 0;
       return;
@@ -635,7 +623,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _tune(Channel ch) {
-    _first = null;
     _endFlip();
     if (app.isLocked(ch) && !_unlocked) {
       _askPin(() => _tune(ch));
@@ -668,12 +655,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _triedAlt = false;
     });
     app.setLast(ch.id);
-    if (list.any((c) => c.id == ch.id)) {
-      _playingFrom();
-    } else {
-      _playCat = ch.catId;
-    }
-    app.did('Watching live TV');
     // the big "Tuning in" card only shows if the picture takes longer than a moment
     _tuneAt = DateTime.now();
     _tuneCardTimer?.cancel();
@@ -827,8 +808,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final back = playing;
     final first = [ch, if (back != null && back.id != ch.id) back];
     _away = true;
-    Navigator.of(context).push<Channel>(MaterialPageRoute(builder: (_) => MultiScreen(app: app, first: first, maxed: _unlocked))).then((c) async {
-      await MultiScreen.letGo;
+    Navigator.of(context).push<Channel>(MaterialPageRoute(builder: (_) => MultiScreen(app: app, first: first, maxed: _unlocked))).then((c) {
       _away = false;
       if (!mounted) return;
       _focus.requestFocus();
@@ -871,7 +851,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _openVod(bool series) {
-    app.did(series ? 'TV Shows' : 'Movies');
     _away = true;
     final wasPlaying = playingId != null && !paused;
     // stop (not just pause) so the movie gets the TV box's video decoder
@@ -1123,7 +1102,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             _addAccount(from: 'quick');
           }, button: true),
         ];
-      case 'crash':
       case 'remote':
         return [_SetItem('Close', '', null, button: true)];
       case 'mgroups':
@@ -1521,13 +1499,12 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _SetItem('Version', 'Build $kBuild', null, button: true),
       if (app.opt('vodtime', '').isNotEmpty) _SetItem('Last movie started in', app.opt('vodtime', '').split(',').first, null, button: true, help: '${app.opt('vodtime', '')}.'),
       if (exp != null) _SetItem('Subscription ends', '${exp.month}/${exp.day}/${exp.year}', null, button: true),
-      if (_crash.isNotEmpty) _SetItem('Last closed by itself', '${_crash.first['when']}'.split(',').first, (d) => _openPage('crash', idx: 0), button: true, ok: 'Open', help: 'When it happened and what went wrong.'),
+      if (_crash != null) _SetItem('Last closed by itself', '$_crash', null, button: true, help: 'If this keeps happening, take a picture of this line.'),
       _SetItem('Advanced settings', '', (d) => _openPage('advanced'), button: true, card: true, help: 'Picture, sound, captions and the smaller choices.'),
     ];
   }
 
-  List<Map<String, dynamic>> _crash = const []; // the newest first
-  String _didBefore = '';
+  String? _crash;
   bool _backOn = false;
   bool _checked = false;
 
@@ -1580,17 +1557,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   String _homeCat = '__all';
   int _homeRow = 0, _homeTop = 0;
 
-  /// The group the channel that's playing was started from. Only that one gets the play mark.
-  String _playCat = '';
-  void _playingFrom() {
-    _playCat = _catId;
-    if (_savedCat != _catId) _keepCat();
-  }
-
   void _openMenu() => setState(() {
         area = Area.menu;
-        // while the channels are still loading, home is the group you were in last time
-        _homeCat = app.channels.isEmpty ? _savedCat : _catId;
+        _homeCat = _catId;
         _homeRow = row;
         _homeTop = top;
         menuIdx = catIdx + (_hasApps ? 3 : 2); // Movies, TV Shows and Apps sit above the groups
@@ -1633,7 +1602,15 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     }
   }
 
-  void _scrollMenu() => _menuScroll.to(menuIdx, 54);
+  void _scrollMenu() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_menuScroll.hasClients) return;
+      // rows are 54 high: keep the highlighted row in the middle of the list
+      final view = _menuScroll.position.viewportDimension;
+      final target = (menuIdx * 54.0 + 27 - view / 2).clamp(0.0, _menuScroll.position.maxScrollExtent).toDouble();
+      _menuScroll.animateTo(target, duration: const Duration(milliseconds: 150), curve: Curves.easeOut);
+    });
+  }
 
   void _openSettings() => setState(() {
         _setFrom = '';
@@ -1673,10 +1650,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     _inFrom = from;
     _kbdUp = false;
     if (mode == 'search') app.loadFullGuide();
-    _asking = mode == 'search' && !resultsOnly && initial.isEmpty && _canListen;
-    _askAt = 0;
-    _heard = '';
-    _noKbd = resultsOnly || _asking;
+    _noKbd = resultsOnly;
     setState(() {
       if (area != Area.input) _panelFrom = area == Area.full ? Area.full : Area.guide;
       area = Area.input;
@@ -1685,11 +1659,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _results = [];
       resIdx = 0;
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _noKbd ? _focus.requestFocus() : _inputFocus.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback((_) => resultsOnly ? _focus.requestFocus() : _inputFocus.requestFocus());
   }
 
   void _closeInput({bool back = false}) {
-    _noKbd = _asking = false;
+    _noKbd = false;
     _inputFocus.unfocus();
     setState(() => area = _panelFrom == Area.full && playingId != null ? Area.full : Area.guide);
     _panelFrom = Area.guide;
@@ -1721,72 +1695,20 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   bool _canListen = false;
   String _maker = ''; // who made this box, for the Remote guide
 
-  bool _listening = false;
   Future<void> _speak() async {
-    if (_listening) return;
-    setState(() {
-      _listening = true;
-      _heard = '';
-    });
     final t = await TvBridge.listen('Say a channel or show');
-    if (!mounted) return;
-    setState(() => _listening = false);
-    if (area != Area.input) return;
-    if (t == null || t.trim().isEmpty) {
-      setState(() => _heard = 'I didn\'t catch that. Try again, or type it.');
-      return;
-    }
+    if (!mounted || area != Area.input) return;
+    if (t == null || t.trim().isEmpty) return _toast("I didn't catch that. Try again or type it.");
     _inputCtl.text = t.trim();
     _onInputChanged(t);
-    if (_results.isEmpty) {
-      setState(() => _heard = 'I heard "${t.trim()}", but nothing has that name.');
-      return;
-    }
-    _choose();
-  }
-
-  /// Search starts with two buttons, so the keyboard never covers "Say it".
-  bool _asking = false;
-  int _askAt = 0; // 0 = say it, 1 = type it
-  String _heard = '';
-  DateTime _choseAt = DateTime(2000);
-
-  void _askSearch() {
-    _inputFocus.unfocus();
-    setState(() {
-      _asking = _noKbd = true;
-      _askAt = 0;
-    });
-    _focus.requestFocus();
-  }
-
-  void _typeIt() {
-    setState(() {
-      _asking = _noKbd = false;
-      _kbdUp = false;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _inputFocus.requestFocus());
-  }
-
-  /// One match goes straight there; with more, the list stays up to pick from.
-  void _choose() {
-    if (_results.isEmpty) return;
-    _choseAt = DateTime.now();
-    if (_results.length == 1 || resIdx > 0) return _openResult(_results[clampI(resIdx, 0, _results.length - 1)]);
-    _inputFocus.unfocus();
-    setState(() {
-      _asking = false;
-      _noKbd = true;
-    });
-    _focus.requestFocus();
   }
 
   KeyEventResult _onInputKey(FocusNode n, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
     final k = e.logicalKey;
-    // Up at the top: back to choosing between saying it and typing it
+    // Up at the top of the results: say it instead of typing it
     if (k == LogicalKeyboardKey.arrowUp && _canListen && _inputMode == 'search' && (_results.isEmpty || resIdx == 0)) {
-      if (e is KeyDownEvent) _askSearch();
+      if (e is KeyDownEvent) _speak();
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowUp) {
@@ -1810,19 +1732,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   void _onInputChanged(String q) {
     if (_inputMode != 'search') return;
-    final key = SearchKey(q);
+    final t = q.trim().toLowerCase();
     final out = <_Result>[];
-    if (!key.tooShort) {
-      final hits = <(int, Channel)>[];
+    if (t.length >= 2) {
       for (final c in app.channels) {
         if (app.hiddenCh.contains(c.id) || app.hiddenGroups.contains(c.catId)) continue;
-        final f = key.fits(app.nameOf(c));
-        if (f >= 0) hits.add((f * 2 + (app.favs.contains(c.id) ? 0 : 1), c));
-      }
-      // the closest name first, and your favorites before the rest
-      hits.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.num.compareTo(b.$2.num));
-      for (final (_, c) in hits.take(40)) {
-        out.add(_Result(c, null, app.nameOf(c), 'Channel ${c.num}'));
+        if (app.nameOf(c).toLowerCase().contains(t)) out.add(_Result(c, null, app.nameOf(c), 'Channel ${c.num}'));
+        if (out.length >= 40) break;
       }
       final now = DateTime.now();
       final shows = <_Result>[];
@@ -1831,7 +1747,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         if (c == null || app.hiddenCh.contains(id)) return;
         for (final p in progs) {
           if (p.placeholder || !p.end.isAfter(now)) continue;
-          if (key.fits(p.title) >= 0) {
+          if (p.title.toLowerCase().contains(t)) {
             final when = p.isLiveAt(now) ? 'On now' : '${_dayName(p.start)} ${fmt(p.start)}';
             shows.add(_Result(c, p, p.title, '$when · ${app.nameOf(c)}'));
           }
@@ -1859,9 +1775,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final text = _inputCtl.text.trim();
     switch (_inputMode) {
       case 'search':
-        // the TV keyboard's Enter can arrive twice
-        if (DateTime.now().difference(_choseAt).inMilliseconds < 400) return;
-        if (!_noKbd) return _choose();
         if (_results.isNotEmpty) _openResult(_results[clampI(resIdx, 0, _results.length - 1)]);
       case 'rename':
         {
@@ -1894,30 +1807,27 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   void _openResult(_Result r) {
-    final now = DateTime.now();
-    final p = r.p;
     _closeInput();
-    if (p == null || !p.start.isAfter(now)) {
-      // it's on now: straight to full screen, with the guide waiting on that channel behind it
-      _tune(r.ch);
-      if (area == Area.input) return; // a locked group asks for the PIN first
-      setState(() {
-        _guideTo(r.ch, r.ch.catId);
-        _toNow();
-        top = row - 2;
-        _fixTop();
-      });
-      return _goFull();
-    }
-    // later on: its spot on the guide
+    // show it in All Channels so it's always in the list
+    _setCategory(0);
+    final i = list.indexWhere((c) => c.id == r.ch.id);
+    final now = DateTime.now();
     setState(() {
-      area = Area.guide;
-      _guideTo(r.ch, r.ch.catId);
-      top = row - 2;
-      _fixTop();
-      cursor = p.start;
-      _ensureVis();
+      if (i >= 0) {
+        row = i;
+        top = i - 2;
+        _fixTop();
+      }
+      final p = r.p;
+      if (p != null && p.start.isAfter(now)) {
+        cursor = p.start;
+        _ensureVis();
+      } else {
+        cursor = now;
+      }
     });
+    final p = r.p;
+    if (p == null || !p.start.isAfter(now)) _tune(r.ch);
   }
 
   void _closeSettings() => setState(() {
@@ -1946,21 +1856,22 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         }
       });
 
-  final Follow _manyScroll = Follow();
-  DateTime _setMoved = DateTime(2000);
-  int _setMovedTo = 0;
+  final ScrollController _manyScroll = ScrollController();
   static const double _manyRow = 58;
 
   void _scrollSettings() {
-    if (area == Area.settings && (setPage == 'mch' || setPage == 'mgroups' || setPage == 'favorder')) return _manyScroll.to(setIdx, _manyRow);
-    final i = area == Area.input ? resIdx : setIdx;
-    final now = DateTime.now();
-    final quick = now.difference(_setMoved).inMilliseconds < 260 || (i - _setMovedTo).abs() > 3;
-    _setMoved = now;
-    _setMovedTo = i;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (setPage == 'mch' || setPage == 'mgroups' || setPage == 'favorder') {
+        if (!_manyScroll.hasClients) return;
+        final pos = _manyScroll.position;
+        final to = (setIdx * _manyRow + _manyRow / 2 - pos.viewportDimension / 2).clamp(0.0, pos.maxScrollExtent).toDouble();
+        _manyScroll.animateTo(to, duration: const Duration(milliseconds: 120), curve: Curves.easeOut);
+        return;
+      }
       final ctx = _setFocusKey.currentContext;
-      if (ctx != null) Scrollable.ensureVisible(ctx, alignment: 0.5, duration: quick ? Duration.zero : const Duration(milliseconds: 150));
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx, alignment: 0.5, duration: const Duration(milliseconds: 150));
+      }
     });
   }
 
@@ -1972,54 +1883,10 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       k == LogicalKeyboardKey.numpadEnter ||
       k == LogicalKeyboardKey.gameButtonA;
 
-  final HoldSense _rightHold = HoldSense(), _backHold = HoldSense(least: 1000), _anyHold = HoldSense(), _okHold = HoldSense();
+  final HoldSense _rightHold = HoldSense(), _backHold = HoldSense(), _anyHold = HoldSense();
   bool _rightIn = false, _backIn = false; // the press started in the guide
   int _rightTaps = 0;
-  (DateTime, DateTime, bool, int, int) _rightFrom = (DateTime(2000), DateTime(2000), false, 0, 0);
-  bool _rightDown = false; // still held
-  LogicalKeyboardKey? _slipKey; // the wheel is one ring: a thumb holding Right can touch its neighbor
-  DateTime _quietTo = DateTime(2000); // after the panel opens, nothing counts until the wheel is let go
-
-  void _rightHeld() {
-    _rightWait?.cancel();
-    _rightTaps = 0;
-    _quietTo = DateTime.now().add(const Duration(milliseconds: 350));
-    if (area != Area.guide) return;
-    // on a slow box a turn or two may have slipped through: put the guide back where it was
-    final (c, w, p, r, t) = _rightFrom;
-    cursor = c;
-    win = w;
-    _past = p;
-    if (r < list.length) {
-      row = r;
-      top = t;
-    }
-    _openQuick();
-  }
-
-  /// Up, Down, Left or OK arriving in the middle of a long press on Right. True = it was only a slip.
-  bool _slipped(LogicalKeyboardKey k, KeyEvent e) {
-    final wheel = k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.arrowLeft || _isOkKey(k);
-    if (!wheel) return false;
-    if (_rightHold.fired && _rightIn && (_rightDown || DateTime.now().isBefore(_quietTo))) {
-      _quietTo = DateTime.now().add(const Duration(milliseconds: 250));
-      return true;
-    }
-    if (_slipKey == k) {
-      if (_rightIn && _rightHold.slip(e)) _rightHeld();
-      if (e is KeyUpEvent) {
-        _slipKey = null;
-        if (_rightIn && !_rightHold.fired && !_rightDown) _rightWait = Timer(const Duration(milliseconds: 130), _rightGo);
-      }
-      return true;
-    }
-    if (!_rightIn || area != Area.guide || e is! KeyDownEvent) return false;
-    final rolled = _rightHold.sinceUp(e) >= 0 && _rightHold.sinceUp(e) < 70 && _rightHold.lasted > 200;
-    if (!_rightDown && !rolled) return false;
-    _slipKey = k;
-    _rightWait?.cancel();
-    return true;
-  }
+  (DateTime, DateTime, bool) _rightFrom = (DateTime(2000), DateTime(2000), false);
   Timer? _rightWait;
 
   void _rightGo() {
@@ -2057,20 +1924,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   String _remBtn = ''; // the button lit up in the Remote guide
   bool _remHeld = false;
-  String _remLog = ''; // what the last press sent, for a photo when a button acts up
-  int _remAt = 0;
-
-  void _remNote(String b, KeyEvent e) {
-    final t = Platform.isAndroid ? e.timeStamp.inMicroseconds : e.timeStamp.inMilliseconds;
-    if (_remLog.isEmpty || t - _remAt > 1200 || t < _remAt || _remLog.length > 150) {
-      _remAt = t;
-      _remLog = '';
-    }
-    final mark = e is KeyUpEvent ? '-' : e is KeyRepeatEvent ? '=' : '+';
-    if (mark == '=' && _remLog.endsWith('=')) return;
-    _remLog += '  $b$mark${t - _remAt}';
-    if (mark == '=') _remLog += ' =';
-  }
 
   bool _isBackKey(LogicalKeyboardKey k) =>
       k == LogicalKeyboardKey.goBack ||
@@ -2094,7 +1947,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     if (_isBackKey(k)) {
       _backKeyAt = DateTime.now(); // also while it's held, and when it's let go
       if (e is KeyUpEvent) {
-        if (_backHold.up(e) && _backIn && area == Area.guide) _goFull(keep: true);
+        _backHold.up(e);
         // in the guide a short press acts when it's let go, so holding it never shows the exit message
         if (_backIn && !_backHold.fired) {
           _backIn = false;
@@ -2113,16 +1966,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         }
       }
     }
-    if (_slipped(k, e)) return KeyEventResult.handled;
     // the Remote guide lights up the button you press instead of doing its job
     if (area == Area.settings && setPage == 'remote' && !_isBackKey(k)) {
       final b = _isOkKey(k)
           ? 'ok'
           : const {'Arrow Left': 'left', 'Arrow Right': 'right', 'Arrow Up': 'up', 'Arrow Down': 'down'}[k.keyLabel];
       if (b == null) return KeyEventResult.ignored;
-      _remNote(b, e);
       if (e is KeyUpEvent) {
-        setState(() => _remHeld = _anyHold.up(e) || _remHeld);
+        _anyHold.up(e);
       } else {
         final held = _anyHold.down(e);
         if (_anyHold.isNew || held) {
@@ -2138,7 +1989,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     // OK: a short press acts on release; holding it opens the options (like TiviMate)
     if (_isOkKey(k)) {
       if (e is KeyDownEvent) {
-        _okHold.down(e);
         _okDown = DateTime.now();
         _longFired = false;
       } else if (e is KeyRepeatEvent) {
@@ -2147,11 +1997,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           _act('long');
         }
       } else if (e is KeyUpEvent) {
-        // a busy box can skip the "still held" part; the times on the button still tell
-        if (_okHold.up(e) && !_longFired && _okDown != null && _okHold.lasted > 550) {
-          _longFired = true;
-          _act('long');
-        }
         if (!_longFired && _okDown != null) _act('ok');
         _okDown = null;
       }
@@ -2161,12 +2006,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     // Nothing moves until the button is let go, so a long press never slides the guide first.
     if (k == LogicalKeyboardKey.arrowRight) {
       if (e is KeyUpEvent) {
-        _rightDown = false;
-        final late = _rightHold.up(e);
-        if (_rightHold.fired) _quietTo = DateTime.now().add(const Duration(milliseconds: 250));
-        if (late && _rightIn && _slipKey == null) {
-          _rightHeld();
-        } else if (_rightIn && !_rightHold.fired) {
+        _rightHold.up(e);
+        if (_rightIn && !_rightHold.fired) {
           _rightTaps++;
           _rightWait?.cancel();
           if (_rightHold.repeats && !_rightHold.blink) {
@@ -2179,15 +2020,23 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         return KeyEventResult.handled;
       }
       final held = _rightHold.down(e);
-      _rightDown = true;
       if (_rightHold.isNew) {
-        _slipKey = null;
         _rightGo();
         _rightIn = area == Area.guide && _remCh == null && _moving == null;
-        _rightFrom = (cursor, win, _past, row, top);
+        _rightFrom = (cursor, win, _past);
       } else if (_rightIn) {
         _rightWait?.cancel();
-        if (held) _rightHeld();
+        if (held) {
+          _rightTaps = 0;
+          if (area == Area.guide) {
+            // on a slow box a turn or two may have slipped through: put the guide back where it was
+            final (c, w, p) = _rightFrom;
+            cursor = c;
+            win = w;
+            _past = p;
+            _openQuick();
+          }
+        }
       }
       if (_rightIn) return KeyEventResult.handled;
       if (!_rightHold.isNew && area == Area.full) return KeyEventResult.handled; // holding it doesn't keep flipping channels
@@ -2282,16 +2131,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       case Area.input:
         if (a == 'back') return _closeInput(back: true);
         if (!_noKbd) return;
-        if (_asking) {
-          if (_listening) return;
-          if (a == 'left' || a == 'right' || a == 'up' || a == 'down') setState(() => _askAt = 1 - _askAt);
-          if (a == 'ok') _askAt == 0 ? _speak() : _typeIt();
-          return;
-        }
         // Other airings: pick from the list with the remote; press up at the top to type instead
         if ((a == 'up' || a == 'down') && _results.isNotEmpty) {
           if (a == 'up' && resIdx == 0) {
-            if (_canListen && _inputMode == 'search') return _askSearch();
             setState(() => _noKbd = false);
             _inputFocus.requestFocus();
             return;
@@ -2306,19 +2148,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     }
   }
 
-  /// You scrolled away from the channel that's playing.
-  bool get _lost => playingId != null && _moving == null && app.byId[playingId] != null && cur?.id != playingId && (list.any((c) => c.id == playingId) || _catId != _playCat);
-
-  /// Straight to the channel that's playing: in this group if it's here, otherwise in the group it was started from.
-  void _toPlaying() {
-    final ch = app.byId[playingId];
-    if (ch == null) return;
-    _guideTo(ch, _playCat);
-    _toNow();
-    top = row - rows ~/ 2;
-    _fixTop();
-  }
-
   void _backOrExit() {
     final now = DateTime.now();
     if (_past || win.isAfter(floor30(now)) || cursor.isAfter(now.add(const Duration(minutes: 1)))) {
@@ -2330,14 +2159,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       });
       return;
     }
-    if (_lost) return setState(_toPlaying);
     // nothing left to back out of: a second press within 2 seconds asks, with Stay highlighted
     if (now.difference(_backAt) < const Duration(seconds: 2)) {
       _backAt = DateTime(2000);
       return _askExit();
     }
     _backAt = now;
-    _toast(_exitNote);
+    _toast('Press Back again to exit');
   }
 
   /// Every way out asks first.
@@ -2476,11 +2304,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           }
         }
       case 'right':
-        _closeMenu(); // stay in the group you're on
       case 'back':
       case 'menu':
-        // changed your mind: back to the group and the channel you came from
-        setState(_goHomeCat);
         _closeMenu();
     }
   }
@@ -2543,9 +2368,19 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final recent = app.listFor(const ChannelGroup('__recent', ''));
     final favs = app.listFor(const ChannelGroup('__fav', ''));
     final rows = <(String, String, List<Channel>)>[
-      if (recent.isNotEmpty) ('__recent', 'Recent', recent.take(5).toList()),
+      if (recent.isNotEmpty) ('__recent', 'Recent', recent),
       if (favs.isNotEmpty) ('__fav', 'Favorites', favs),
     ];
+    // the group of the channel you're watching
+    final id = playing?.catId;
+    for (final c in app.cats) {
+      if (c.id == id) {
+        final l = app.listFor(c);
+        if (l.isNotEmpty) rows.add((c.id, tidyGroup(c.name), l));
+      }
+    }
+    // that group adds nothing when every channel in it is already a favorite
+    if (rows.length > 1 && rows.last.$1 != '__fav' && rows.last.$1 != '__recent' && rows.last.$3.every((c) => app.favs.contains(c.id))) rows.removeLast();
     if (rows.isEmpty) return;
     setState(() {
       _shelf = rows;
@@ -2583,7 +2418,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       }
     }
     if (i >= 0) row = i;
-    if (i >= 0 && ch.id == playingId) _playingFrom();
   }
 
   void _shelfAct(String a) {
@@ -2633,7 +2467,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   Widget _shelfPanel() {
     final now = DateTime.now();
-    const w = 244.0, h = 162.0, gap = 16.0, side = 48.0;
+    const w = 244.0, h = 146.0, gap = 16.0, side = 48.0;
     final (_, _, l) = _shelf[shelfRow];
     final at = clampI(shelfIdx, 0, l.length - 1);
     final first = math.max(0, at - 3); // the next card always peeks in
@@ -2714,66 +2548,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  // ---------------------------------------------------------------- why it closed by itself
-
-  Widget _crashPage() {
-    final c = _crash.first;
-    const plain = {
-      'video': ('The part that plays video stopped working', 'It took the rest of Tamé down with it.'),
-      'app': ('Tamé ran into a problem of its own', ''),
-      'froze': ('Tamé froze', 'It stopped answering the remote, so the box closed it.'),
-      'memory': ('The box ran out of memory', 'It closed Tamé to make room.'),
-      'power': ('The box said Tamé was working too hard', ''),
-    };
-    final (what, more) = plain[c['why']] ?? ('Tamé closed by itself', '');
-    Widget line(String a, String b) => Padding(
-          padding: const EdgeInsets.only(bottom: 20),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 250, child: Text(a, style: ts(21, w: FontWeight.w600, c: _guideLook.tag))),
-            Expanded(child: Text(b, style: ts(23, w: FontWeight.w600, c: Colors.white, h: 1.25))),
-          ]),
-        );
-    final before = [for (final x in _crash.skip(1)) '${x['when']}'].join('   ·   ');
-    return Positioned.fill(
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: _panelGrad),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(64, 40, 64, 24),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Why Tamé closed by itself', style: ts(38, w: FontWeight.w800)),
-            const SizedBox(height: 28),
-            line('When', '${c['when']}'),
-            line('What went wrong', more.isEmpty ? '$what.' : '$what. $more'),
-            if (_didBefore.isNotEmpty) line('What you were doing', _didBefore),
-            if (before.isNotEmpty) line('Also closed', before),
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-                clipBehavior: Clip.hardEdge,
-                decoration: charcoalBox(radius: 14, line: const Color(0x40FFFFFF)),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('For fixing it', style: ts(16, w: FontWeight.w700, c: Colors.white)),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: Text('Build $kBuild  ·  $_maker  ·  ${c['code']}\n${c['trace'] ?? ''}'.trim(),
-                        overflow: TextOverflow.fade, style: ts(14.5, c: TameText.about, h: 1.32)),
-                  ),
-                ]),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(children: [
-              const Kbd('BACK', 'Back to Settings'),
-              const SizedBox(width: 40),
-              Text('Take a picture of this page and send it.', style: ts(18, c: TameText.secondary)),
-            ]),
-          ]),
-        ),
-      ),
-    );
-  }
-
   // ---------------------------------------------------------------- Remote guide
 
   Widget _remoteGuide() {
@@ -2815,8 +2589,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                         textAlign: TextAlign.center,
                         style: ts(17, w: FontWeight.w600, c: Colors.white, h: 1.25),
                       ),
-                      const SizedBox(height: 8),
-                      Text(_remLog.trim(), maxLines: 4, textAlign: TextAlign.center, style: ts(12, c: TameText.quiet, h: 1.3)),
                     ]),
                   ),
                   const SizedBox(width: 46),
@@ -3006,7 +2778,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       _dlgYes = yes;
       _dlgYesAct = yesAct;
       area = Area.dialog;
-      toast = null; // the small message makes room for the box right away
       dlgIdx = start;
     });
   }
@@ -3260,7 +3031,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               child: IgnorePointer(child: ColoredBox(color: _guideLook.background.colors.last.withValues(alpha: .55))),
             ),
           _big(_menu()),
-          if (area == Area.settings) setPage == 'remote' ? _remoteGuide() : setPage == 'crash' ? _crashPage() : _big(_settingsPanel()),
+          if (area == Area.settings) setPage == 'remote' ? _remoteGuide() : _big(_settingsPanel()),
           if (area == Area.dialog) _big(_dialog()),
           if (area == Area.input) _big(_inputPanel()),
           if (area == Area.side) _shelfPanel(),
@@ -3612,15 +3383,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               ),
             ),
           ),
-          // over the white box the line is see-through: you can follow it down and still read the name
-          if (showNow && area == Area.guide && cur != null && row >= top && row < top + nRows && app.progAt(cur!, cursor).isLiveAt(now))
-            Positioned(
-              left: nowX - .5,
-              top: _timelineHeight + (row - top) * rowH + 4,
-              width: 3,
-              height: rowH - 8,
-              child: IgnorePointer(child: ColoredBox(color: TameText.progress.withValues(alpha: .5))),
-            ),
           if (list.isEmpty && !app.loading && app.error == null)
             Positioned(
               left: kChW,
@@ -4062,7 +3824,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                     gap,
                     const Kbd('Hold ▶', 'Settings'),
                     gap,
-                    Kbd('BACK', later ? 'Back to now' : _lost ? 'My channel' : 'Exit'),
+                    Kbd('BACK', later ? 'Back to now' : 'Exit'),
                   ]),
           ),
         ),
@@ -4332,7 +4094,9 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final items = _menuItems;
     final open = area == Area.menu;
     final cats = allCats;
-    final dotId = playingId == null ? '' : _playCat;
+    // the dot sits on the highlighted group right away; on Settings and the like it stays on your group
+    final hi = items[clampI(menuIdx, 0, items.length - 1)];
+    final dotId = !open ? _catId : (hi.kind == 'cat' ? cats[hi.cat].id : _homeCat);
     return AnimatedPositioned(
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutCubic,
@@ -4365,7 +4129,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           Expanded(
             child: SoftEdges(child: ListView.builder(
               padding: const EdgeInsets.symmetric(vertical: 14),
-              controller: _menuScroll.list,
+              controller: _menuScroll,
               itemCount: items.length,
               itemExtent: 54,
               itemBuilder: (context, k) {
@@ -4634,7 +4398,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 Expanded(
                   child: setPage == 'mch' || setPage == 'mgroups' || setPage == 'favorder'
                       ? ListView.builder(
-                          controller: _manyScroll.list,
+                          controller: _manyScroll,
                           itemCount: items.length,
                           itemExtent: _manyRow,
                           itemBuilder: (context, i) => Center(child: _setRow(items, i, idx, tall: true)),
@@ -4709,7 +4473,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 padding: const EdgeInsets.fromLTRB(30, 0, 30, 14),
                 child: Text(titles[_inputMode] ?? '', style: ts(26, w: FontWeight.w800)),
               ),
-              if (!_asking) Padding(
+              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 30),
                 child: TextField(
                   controller: _inputCtl,
@@ -4751,9 +4515,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               ),
               const SizedBox(height: 14),
               Expanded(
-                child: _asking
-                    ? _askPanel()
-                    : _inputMode != 'search'
+                child: _inputMode != 'search'
                     ? const SizedBox.shrink()
                     : (_results.isEmpty
                         ? Padding(
@@ -4804,8 +4566,11 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                 ),
                 child: Wrap(spacing: 18, runSpacing: 8, children: _inputMode == 'search'
                     ? [
-                        if (!_asking) const Kbd('▲▼', 'Pick'),
-                        Kbd('OK', _asking ? 'Choose' : 'Watch'),
+                        if (!_noKbd && _canListen) const Kbd('▲', 'Speak'),
+                        if (!_noKbd) const Kbd('Type', 'Search'),
+                        if (_noKbd) const Kbd('▲', 'Type a search'),
+                        const Kbd('▲▼', 'Pick'),
+                        const Kbd('OK', 'Go'),
                         const Kbd('BACK', 'Close'),
                       ]
                     : const [Kbd('OK', 'Save'), Kbd('BACK', 'Cancel')]),
@@ -4815,45 +4580,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         ),
       ]),
     );
-  }
-
-  Widget _askPanel() {
-    Widget b(int i, IconData icon, String t, String sub) {
-      final on = i == _askAt;
-      final ink = on ? TameText.inkOnWhite : Colors.white;
-      return GestureDetector(
-        onTap: () {
-          _askAt = i;
-          _act('ok');
-        },
-        child: Container(
-          height: 104,
-          margin: const EdgeInsets.fromLTRB(30, 0, 30, 16),
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          decoration: on
-              ? BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x73000000), blurRadius: 22, offset: Offset(0, 10))])
-              : charcoalBox(radius: 16, line: const Color(0x47FFFFFF)),
-          child: Row(children: [
-            Icon(icon, size: 42, color: on ? const Color(0xFFC8551B) : Colors.white),
-            const SizedBox(width: 22),
-            Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t, style: ts(25, w: FontWeight.w700, c: ink)),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(16, c: on ? const Color(0xFF33373E) : TameText.about)),
-              ]),
-            ),
-          ]),
-        ),
-      );
-    }
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 14),
-      b(0, Icons.mic_rounded, _listening ? 'Listening…' : 'Say it', 'Say a channel or a show'),
-      b(1, Icons.keyboard_rounded, 'Type it', 'Use the keyboard on the screen'),
-      if (_heard.isNotEmpty)
-        Padding(padding: const EdgeInsets.fromLTRB(32, 8, 32, 0), child: Text(_heard, style: ts(19, w: FontWeight.w500, c: Colors.white, h: 1.35))),
-    ]);
   }
 
   Widget _dialog() => Positioned.fill(
@@ -4915,8 +4641,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     );
   }
 
-  static const _exitNote = 'Press Back again to exit';
-
   Widget _toastWidget() {
     final m = toast;
     final full = _isFull;
@@ -4939,7 +4663,6 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         ]),
       );
     }
-    if (m == _exitNote) return Positioned.fill(child: IgnorePointer(child: Center(child: card))); // right where the exit box comes up
     return Positioned(
       right: 30,
       // clear of the buttons along the bottom, wherever you are
