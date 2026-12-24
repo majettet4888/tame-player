@@ -60,6 +60,6 @@ grep 'tame: hear' /tmp/shots/app-$S.log > /tmp/shots/hear.log; grep -n -i -A8 "e
 pkill tame_player; sleep 1
 
 $APP >> /tmp/shots/app-$S.log 2>&1 &
-sleep 14; place 1
+sleep 14; place 1; shot 80-line 1; hold Right; k Return; sleep .6; k Up Up; k Return; shot 24j-crash 1; k Escape Escape Escape; sleep .5
 for i in $(seq -w 1 10); do hold Right; k Return; sleep .3; k Down Return; sleep .3; k Down Return; sleep .3; [ $i = 04 ] && shot 7$i-panel .5; k Escape Escape Escape; sleep .5; shot 7$i 1; done
 pkill tame_player
