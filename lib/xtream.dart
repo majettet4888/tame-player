@@ -71,6 +71,7 @@ class VodItem {
   final String? poster;
   final bool series;
   final String catId, genre;
+  final String cast; // who's in it, when the provider says so
   final String? backdrop;
   final int added; // when the provider added it (seconds)
 
@@ -97,6 +98,7 @@ class VodItem {
 
   const VodItem({
     this.genre = '',
+    this.cast = '',
     this.backdrop,
     this.added = 0,
     this.catId = '',
@@ -284,6 +286,7 @@ class XtreamClient {
         catId: '${v['category_id'] ?? ''}',
         plot: '${v['plot'] ?? ''}'.trim(),
         genre: '${v['genre'] ?? ''}'.trim(),
+        cast: '${v['cast'] ?? v['actors'] ?? ''}'.trim(),
         backdrop: firstImage(v['backdrop_path']),
         added: _toInt(series ? v['last_modified'] : v['added']),
       ));

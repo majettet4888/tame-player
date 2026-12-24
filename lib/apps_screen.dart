@@ -168,33 +168,27 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
                         child: look.glow == null ? null : LookGlow(look.glow!),
                       ),
                     ),
-                    Positioned(left: 60, top: 44, child: Text('Apps', style: ts(34, w: FontWeight.w700))),
+                    Positioned(left: 48, top: 34, child: Text('Apps', style: ts(42, w: FontWeight.w800))),
                     Positioned(
-                      right: 60,
-                      top: 38,
+                      right: 48,
+                      top: 34,
                       child: Image.asset('assets/logo.png', width: 46, filterQuality: FilterQuality.medium),
                     ),
                     for (var i = 0; i < _want.length; i++)
                       Positioned(
-                        left: 60 + (i % 4) * 296,
-                        top: 148 + (i ~/ 4) * 226,
-                        width: 272,
+                        left: 48 + (i % 4) * 300,
+                        top: 124 + (i ~/ 4) * 246,
+                        width: 284,
                         child: _tile(i),
                       ),
-                    if (note != null)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 612,
-                        child: Center(child: Text(note!, style: ts(18, w: FontWeight.w600))),
-                      ),
+                    if (note != null) Positioned(right: 30, bottom: 24, child: CornerNote(note!)),
                     const Positioned(
-                      left: 60,
-                      bottom: 26,
+                      left: 48,
+                      bottom: 24,
                       child: Row(children: [
-                        Kbd('OK', 'Open', labelColor: TameText.about),
+                        Kbd('OK', 'Open'),
                         SizedBox(width: 28),
-                        Kbd('BACK', 'Back to the guide', labelColor: TameText.about),
+                        Kbd('BACK', 'Guide'),
                       ]),
                     ),
                   ]),
@@ -239,8 +233,8 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
       },
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         SizedBox(
-          width: 272,
-          height: 153,
+          width: 284,
+          height: 160,
           child: Lift3D(
             focused: f,
             radius: 18,
@@ -257,8 +251,17 @@ class _AppsScreenState extends State<AppsScreen> with WidgetsBindingObserver {
           ),
         ),
         const SizedBox(height: 18),
-        Text(here || !ready ? _want[i].name : 'Get ${_want[i].name}',
-            style: ts(16, w: f ? FontWeight.w700 : FontWeight.w500, c: f ? Colors.white : TameText.quiet)),
+        // the name shows under the one you're on; an app you don't have always says so
+        SizedBox(
+          height: 34,
+          child: f || (ready && !here)
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(here || !ready ? _want[i].name : 'Get ${_want[i].name}',
+                      style: ts(f ? 26 : 19, w: f ? FontWeight.w800 : FontWeight.w600, c: f ? Colors.white : TameText.about)),
+                )
+              : null,
+        ),
       ]),
     );
   }

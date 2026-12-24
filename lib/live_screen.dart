@@ -1006,7 +1006,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     final title = (t.title as String?)?.trim();
     final lang = (t.language as String?)?.trim();
     if (title != null && title.isNotEmpty) return lang != null && lang.isNotEmpty ? '$title ($lang)' : title;
-    if (lang != null && lang.isNotEmpty) return lang.toUpperCase();
+    const words = {'en': 'English', 'eng': 'English', 'es': 'Spanish', 'spa': 'Spanish', 'fr': 'French', 'fre': 'French', 'fra': 'French', 'pt': 'Portuguese', 'por': 'Portuguese', 'ko': 'Korean', 'kor': 'Korean'};
+    if (lang != null && lang.isNotEmpty) return words[lang.toLowerCase()] ?? lang.toUpperCase();
     return 'Track $n';
   }
 
@@ -1139,14 +1140,14 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
           final si = subs.indexWhere((t) => t.id == curS.id);
           return [
             _SetItem.header(ch == null ? 'Player' : 'Now playing · ${app.nameOf(ch)}'),
-            _SetItem('Audio', audio.isEmpty ? 'Default' : (ai < 0 ? 'Automatic' : _trackName(audio[ai], ai + 1)), (d) {
+            _SetItem('Sound', audio.isEmpty ? 'Default' : (ai < 0 ? 'Automatic' : _trackName(audio[ai], ai + 1)), (d) {
               if (audio.isEmpty) return;
               final n = ((ai < 0 ? 0 : ai) + (d < 0 ? audio.length - 1 : 1)) % audio.length;
               player.setAudioTrack(audio[n]);
               setState(() {});
             }),
-            _SetItem('Subtitles', si < 0 ? 'Off' : _trackName(subs[si], si + 1), (d) {
-              if (subs.isEmpty) return _toast('No subtitles on this channel');
+            _SetItem('Captions', si < 0 ? 'Off' : _trackName(subs[si], si + 1), (d) {
+              if (subs.isEmpty) return _toast('No captions on this channel');
               final n = si + (d < 0 ? -1 : 1); // -1 = off
               if (n < 0 || n >= subs.length) {
                 player.setSubtitleTrack(SubtitleTrack.no());
@@ -1155,7 +1156,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
               }
               setState(() {});
             }),
-            _choice('Picture', 'fsfit', 'fit', const {'fit': 'Fit', 'fill': 'Zoom', 'movie': 'Movie zoom', 'stretch': 'Stretch'}),
+            _choice('Picture', 'fsfit', 'fit', const {'fit': 'Fit', 'fill': 'Fill', 'movie': 'Zoom', 'stretch': 'Stretch'}),
             if (ch != null)
               _SetItem(app.favs.contains(ch.id) ? 'Remove from Favorites' : 'Add to Favorites', '', (d) => _toggleFav(ch), button: true),
             if (ch != null)
@@ -1410,6 +1411,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
         help: _upd == null ? 'Looks for a newer version of Tamé.' : 'Gets the new version and installs it. Your settings stay.',
       ),
       _SetItem('Version', 'Build $kBuild', null, button: true),
+      if (app.opt('vodtime', '').isNotEmpty) _SetItem('Last movie started in', app.opt('vodtime', '').split(',').first, null, button: true, help: '${app.opt('vodtime', '')}.'),
       if (exp != null) _SetItem('Subscription ends', '${exp.month}/${exp.day}/${exp.year}', null, button: true),
       if (_crash != null) _SetItem('Last closed by itself', '$_crash', null, button: true, help: 'If this keeps happening, take a picture of this line.'),
       _SetItem('Advanced settings', '', (d) => _openPage('advanced'), button: true, card: true, help: 'Picture, sound, captions and the smaller choices.'),
@@ -3825,6 +3827,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                   controller: vc,
                   controls: NoVideoControls,
                   fill: Colors.black,
+                  subtitleViewConfiguration: captionLook(app.opt('capsize', 'l')),
                   fit: full || _pickingFull
                       ? const {'fill': BoxFit.cover, 'movie': BoxFit.cover, 'stretch': BoxFit.fill}[app.opt('fsfit', 'fit')] ?? BoxFit.contain
                       : (app.opt('pvfit', 'fill') == 'fit' ? BoxFit.contain : BoxFit.cover),
@@ -4216,7 +4219,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
                                   ),
                                 )
                               else if (items[i].value.isNotEmpty)
-                                Flexible(
+                                Expanded(
+                                  flex: items[i].value.length > 14 ? 2 : 1,
                                   child: Text(
                                     items[i].value,
                                     maxLines: 1,
@@ -4662,7 +4666,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     }
     return Positioned(
       right: 30,
-      bottom: (_remCh != null ? 210 : 0) + (full ? 34 : 60),
+      // clear of the buttons along the bottom, wherever you are
+      bottom: (_remCh != null ? 210 : 0) + (area == Area.settings ? 150 : full ? 100 : 60),
       child: IgnorePointer(
         child: SizedBox(
           child: AnimatedOpacity(
