@@ -35,6 +35,11 @@ class MainActivity : FlutterActivity() {
                 "open" -> result.success(openApp(call.arguments as String))
                 "store" -> result.success(openStore(call.arguments as String))
                 "maker" -> result.success(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
+                "cacheDir" -> result.success(cacheDir.path)
+                "mayInstall" -> result.success(mayInstall())
+                "install" -> result.success(install(call.arguments as String))
+                "saveBackup" -> background(result) { saveBackup(call.arguments as String) }
+                "readBackup" -> readBackup(result)
                 "lastCrash" -> background(result) { lastCrash() }
                 "canListen" -> result.success(listenIntent("").resolveActivity(packageManager) != null || SpeechRecognizer.isRecognitionAvailable(this))
                 "listen" -> listen(call.arguments as? String ?: "", result)
@@ -47,6 +52,56 @@ class MainActivity : FlutterActivity() {
         work.execute {
             val r = try { job() } catch (e: Exception) { null }
             runOnUiThread { result.success(r) }
+        }
+    }
+
+    // ---- updates: Android lets an app install a new version of itself once you've said it may
+
+    private fun mayInstall(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls()) return true
+        val s = android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES
+        if (!start(Intent(s, Uri.parse("package:$packageName")))) start(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS))
+        return false
+    }
+
+    private fun install(path: String): Boolean {
+        val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", java.io.File(path))
+        return start(Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
+    // ---- backup
+
+    private val backupName = "Tame Player backup.json"
+    private val pickCode = 7303
+    private var picking: MethodChannel.Result? = null
+
+    private fun saveBackup(text: String): String {
+        val f = java.io.File(filesDir, backupName)
+        f.writeText(text)
+        if (android.os.Build.VERSION.SDK_INT >= 29) try {
+            val where = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            contentResolver.delete(where, "_display_name=?", arrayOf(backupName))
+            val v = android.content.ContentValues()
+            v.put("_display_name", backupName)
+            v.put("mime_type", "application/json")
+            contentResolver.insert(where, v)?.let { u -> contentResolver.openOutputStream(u)?.use { it.write(text.toByteArray()) } }
+        } catch (e: Exception) { }
+        return f.path
+    }
+
+    /** The one saved here; on a fresh install, one you pick from Downloads. */
+    private fun readBackup(result: MethodChannel.Result) {
+        val f = java.io.File(filesDir, backupName)
+        if (f.exists()) return result.success(f.readText())
+        picking?.success(null)
+        picking = result
+        try {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), pickCode)
+        } catch (e: Exception) {
+            picking = null
+            result.success(null)
         }
     }
 
@@ -170,6 +225,11 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(code: Int, res: Int, data: Intent?) {
         super.onActivityResult(code, res, data)
+        if (code == pickCode) {
+            val text = try { data?.data?.let { u -> contentResolver.openInputStream(u)?.use { it.readBytes().toString(Charsets.UTF_8) } } } catch (e: Exception) { null }
+            picking?.success(text)
+            picking = null
+        }
         if (code == listenCode) {
             done(if (res == Activity.RESULT_OK) data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null)
         }

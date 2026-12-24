@@ -393,6 +393,7 @@ class HoldSense {
 
   int _start = 0, _down = 0, _n = 0;
   bool _any = false, _blink = false, _repeated = false;
+  bool get blink => _blink; // let go faster than a thumb can
   bool repeats = false; // this remote says "still held", so a tap never has to wait to be sure
   bool fired = false; // this press has become a hold
   bool isNew = false; // the first signal of a press

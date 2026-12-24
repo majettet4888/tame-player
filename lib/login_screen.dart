@@ -22,6 +22,7 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _name = TextEditingController();
   final _server = TextEditingController();
+  final _alt = TextEditingController();
   final _user = TextEditingController();
   final _pass = TextEditingController();
   bool _busy = false;
@@ -56,6 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final a = widget.app.accounts[i];
       _name.text = a.name;
       _server.text = a.server;
+      _alt.text = a.alt;
       _user.text = a.user;
       _pass.text = a.pass;
     }
@@ -65,6 +67,7 @@ class _LoginScreenState extends State<LoginScreen> {
   void dispose() {
     _name.dispose();
     _server.dispose();
+    _alt.dispose();
     _user.dispose();
     _pass.dispose();
     super.dispose();
@@ -78,16 +81,23 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() => _err = 'Fill in the server, username and password.');
       return;
     }
-    if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(server)) server = 'http://$server';
-    while (server.endsWith('/')) {
-      server = server.substring(0, server.length - 1);
+    String tidy(String v) {
+      var s = v.trim();
+      if (s.isEmpty) return s;
+      if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(s)) s = 'http://$s';
+      while (s.endsWith('/')) {
+        s = s.substring(0, s.length - 1);
+      }
+      return s;
     }
+
+    server = tidy(server);
     final name = _name.text.trim().isEmpty ? 'Subscription ${widget.app.accounts.length + 1}' : _name.text.trim();
     setState(() {
       _busy = true;
       _err = null;
     });
-    final acct = Account(name: name, server: server, user: user, pass: pass);
+    final acct = Account(name: name, server: server, user: user, pass: pass, alt: tidy(_alt.text));
     final err = _editing ? await widget.app.updateAccount(widget.editIndex!, acct) : await widget.app.addAccount(acct);
     if (!mounted) return;
     if (err != null) {
@@ -159,15 +169,16 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       child: FocusTraversalGroup(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text(_editing ? 'Change login details' : (widget.addMode ? 'Add a subscription' : 'Sign in with Xtream Codes'),
+          Text(_editing ? 'Change my login or web address' : (widget.addMode ? 'Add a subscription' : 'Sign in with Xtream Codes'),
               style: ts(20, w: FontWeight.w700)),
           if (_editing) ...[
             const SizedBox(height: 6),
-            Text('Your favorites, hidden channels, locks and reminders stay as they are.',
+            Text('Your favorites, hidden channels, reminders and settings all stay.',
                 style: ts(13.5, c: const Color(0xFFB8C8D8), h: 1.35)),
           ],
           const SizedBox(height: 16),
-          _field('Server URL', _server, hint: 'http://provider.com:8080', autofocus: true),
+          _field('Web address', _server, hint: 'http://provider.com:8080', autofocus: true),
+          _field('Second address (optional)', _alt, hint: 'Used if the first one stops working'),
           _field('Username', _user),
           _field('Password', _pass, obscure: true, action: TextInputAction.next),
           Align(

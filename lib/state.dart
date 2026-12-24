@@ -115,7 +115,7 @@ class AppState extends ChangeNotifier {
     resetRange();
     notifyListeners();
     try {
-      info = await client!.login();
+      await _signIn(a);
       final results = await Future.wait([client!.categories(), client!.channels()]);
       cats = results[0] as List<ChannelGroup>;
       final ch = results[1] as List<Channel>;
@@ -165,12 +165,156 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Signs in. When the first address doesn't answer, the second one gets a try and is used from then on.
+  Future<void> _signIn(Account a) async {
+    client = XtreamClient(a);
+    try {
+      info = await client!.login();
+    } catch (e) {
+      if (a.alt.isEmpty) rethrow;
+      final other = XtreamClient(a.swapped);
+      try {
+        info = await other.login();
+      } catch (_) {
+        throw e; // neither answered
+      }
+      client = other;
+    }
+  }
+
+  /// A fresh connection to the same service. Null when it worked.
+  Future<String?> reconnect() async {
+    final a = acc;
+    if (a == null) return 'No subscription yet';
+    try {
+      await _signIn(a);
+      _pending.clear();
+      _queue.clear();
+      notifyListeners();
+      return null;
+    } catch (e) {
+      return friendlyError(e);
+    }
+  }
+
+  // ---------------------------------------------------------------- backup: everything you set up, never the login
+
+  static const _boxOnly = {'opt_backupat', 'opt_ua', 'opt_pin'};
+
+  Map<String, dynamic> _chRef(int id) {
+    final c = byId[id];
+    return {'id': id, if (c != null) 'n': c.name, if (c != null) 'c': c.num};
+  }
+
+  String exportBackup() {
+    final k = acc?.key;
+    return jsonEncode({
+      'tame': 1,
+      'at': DateTime.now().millisecondsSinceEpoch,
+      'favs': [for (final id in favs) _chRef(id)],
+      'order': [for (final id in favOrder) _chRef(id)],
+      'hiddenCh': [for (final id in hiddenCh) _chRef(id)],
+      'renames': [for (final e in renames.entries) {..._chRef(e.key), 'to': e.value}],
+      'reminders': [for (final r in reminders) {...r, 'ref': _chRef(r['ch'] as int)}],
+      'groups': [for (final c in cats) if (hiddenGroups.contains(c.id)) c.name],
+      'locks': [for (final c in cats) if (lockedGroups.contains(c.id)) c.name],
+      for (final w in ['mylist', 'watching'])
+        for (final s in ['m', 's']) '${w}_$s': _prefs.getString('${w}_${s}_$k') ?? '[]',
+      'pos': {for (final x in _prefs.getKeys()) if (x.startsWith('pos_${k}_')) x.substring('pos_${k}_'.length): _prefs.getInt(x)},
+      'opts': {for (final x in _prefs.getKeys()) if (x.startsWith('opt_') && !x.startsWith('opt_lastcat') && !_boxOnly.contains(x)) x: _prefs.getString(x)},
+      'fx': fx,
+      'use24': use24,
+    });
+  }
+
+  Map? _backup(String text) {
+    try {
+      final j = jsonDecode(text);
+      return j is Map && j['tame'] == 1 ? j : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String? backupDate(String text) {
+    final at = _backup(text)?['at'];
+    if (at is! int) return null;
+    final t = DateTime.fromMillisecondsSinceEpoch(at);
+    return '${t.month}/${t.day}/${t.year}';
+  }
+
+  /// Puts a backup back. Channels are found by name first, so it also works after you change providers.
+  /// Returns how many channels aren't there anymore.
+  int importBackup(String text) {
+    final j = _backup(text), a = acc;
+    if (j == null || a == null) return 0;
+    final byName = <String, int>{}, byNum = <int, int>{};
+    for (final c in channels) {
+      byName.putIfAbsent(c.name.toLowerCase(), () => c.id);
+      byNum[c.num] = c.id;
+    }
+    final lost = <Object?>{};
+    int? find(Object? r) {
+      if (r is! Map) return null;
+      final id = r['id'] as int?, n = (r['n'] as String?)?.toLowerCase();
+      if (n == null) return byId.containsKey(id) ? id : null;
+      if (byId[id]?.name.toLowerCase() == n) return id;
+      final hit = byName[n];
+      if (hit == null) lost.add(n);
+      return hit;
+    }
+
+    List<int> ids(String k) => [for (final r in j[k] as List? ?? const []) if (find(r) case final id?) id];
+    favs = ids('favs').toSet();
+    favOrder = ids('order');
+    hiddenCh = ids('hiddenCh').toSet();
+    renames = {for (final r in j['renames'] as List? ?? const []) if (find(r) case final id?) id: '${r['to']}'};
+    reminders = [
+      for (final r in j['reminders'] as List? ?? const [])
+        if (find(r['ref']) case final id?) {'ch': id, 'start': r['start'], 'title': r['title'], if (r['snooze'] == true) 'snooze': true},
+    ];
+    Set<String> groups(String k) {
+      final names = {for (final n in j[k] as List? ?? const []) '$n'};
+      return {for (final c in cats) if (names.contains(c.name)) c.id};
+    }
+
+    hiddenGroups = groups('groups');
+    lockedGroups = groups('locks');
+    final k = a.key;
+    _prefs.setStringList('favs_$k', [for (final x in favs) '$x']);
+    _prefs.setStringList('favorder_$k', [for (final x in favOrder) '$x']);
+    _prefs.setStringList('hiddench_$k', [for (final x in hiddenCh) '$x']);
+    _prefs.setStringList('hidden_$k', hiddenGroups.toList());
+    _prefs.setStringList('locks_$k', lockedGroups.toList());
+    _prefs.setString('renames_$k', jsonEncode({for (final e in renames.entries) '${e.key}': e.value}));
+    _prefs.setString('reminders_$k', jsonEncode(reminders));
+    for (final w in ['mylist_m', 'mylist_s', 'watching_m', 'watching_s']) {
+      if (j[w] is String) _prefs.setString('${w}_$k', j[w] as String);
+    }
+    (j['pos'] as Map? ?? const {}).forEach((x, v) {
+      if (v is int) _prefs.setInt('pos_${k}_$x', v);
+    });
+    (j['opts'] as Map? ?? const {}).forEach((x, v) {
+      if ('$x'.startsWith('opt_') && v is String && !_boxOnly.contains('$x')) _prefs.setString('$x', v);
+    });
+    if (j['fx'] is String) setFx(j['fx'] as String);
+    if (j['use24'] is bool) setUse24(j['use24'] as bool);
+    notifyListeners();
+    return lost.length;
+  }
+
   /// Tests a new subscription and adds it. Returns an error message, or null if it worked.
   Future<String?> addAccount(Account a) async {
     try {
       await XtreamClient(a).login();
     } catch (e) {
-      return friendlyError(e);
+      // the second address is enough to get you in
+      if (a.alt.isEmpty) return friendlyError(e);
+      try {
+        await XtreamClient(a.swapped).login();
+      } catch (_) {
+        return friendlyError(e);
+      }
     }
     accounts.removeWhere((x) => x.key == a.key);
     accounts.add(a);
@@ -185,9 +329,15 @@ class AppState extends ChangeNotifier {
     try {
       await XtreamClient(a).login();
     } catch (e) {
-      return friendlyError(e);
+      // the second address is enough to get you in
+      if (a.alt.isEmpty) return friendlyError(e);
+      try {
+        await XtreamClient(a.swapped).login();
+      } catch (_) {
+        return friendlyError(e);
+      }
     }
-    accounts[i] = Account(id: accounts[i].id, name: a.name, server: a.server, user: a.user, pass: a.pass);
+    accounts[i] = Account(id: accounts[i].id, name: a.name, server: a.server, user: a.user, pass: a.pass, alt: a.alt);
     await _saveAccounts();
     await openAccount(i);
     return null;
