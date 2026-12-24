@@ -28,14 +28,18 @@ adb shell settings put secure enabled_accessibility_services $P/$P.BackService; 
 k 3; sleep 3; adb shell am start -a android.settings.SOUND_SETTINGS; s 14-other-app 5
 ev KEY_BACK 1; ev KEY_BACK 0; s 15-short-back 3; adb shell am start -a android.settings.SOUND_SETTINGS; sleep 4
 hold KEY_BACK; s 16-held-back 4
-again(){ adb shell am force-stop $P; sleep 1; adb shell am start -n $P/.MainActivity; sleep 24; }
-again
-# flipping fast on Android: 80 quick presses, then 20 slower ones; does it stay up?
-k 23; sleep 8; for x in $(seq 80); do echo '{"id":1,"command":"inject","events":[1,108,1,0,0,0,1,108,0,0,0,0]}' >&7; echo '{"id":1,"command":"delay","duration":90}' >&7; done; sleep 14; s 17-flip 3
-for x in $(seq 20); do adb shell input keyevent 19; sleep .6; done; s 18-flip2 5; adb shell pidof $P >> $O/top.txt || echo DEAD >> $O/top.txt
-# multiview
-again; k 23; sleep 1; k 23; sleep 1; k 20 20 20 23; s 19-multi 3; k 23; s 20-two 8; k 23 23; sleep 1; k 22 22 23; s 21-three 9; k 23 22 22 23; s 21b-bigger 3; k 4; s 22-leave 1; k 22 23; s 23-left 6; adb shell pidof $P >> $O/top.txt || echo DEAD >> $O/top.txt; adb shell dumpsys meminfo $P | head -40 > $O/mem.txt
-# a movie
-again; k 82; sleep 1; k 19 19 19 23; sleep 9; k 23; sleep 4; k 23; sleep 10; k 20; s 24-movie 1; s 25-captions 5; k 22 22 22 22 22; s 26-skip 5; k 4
+again(){ adb shell am force-stop $P; sleep 1; adb shell am start -n $P/.MainActivity; sleep ${1:-24}; }
+bad(){ adb logcat -d | grep -cE "ANR in $P|Fatal signal.*tame|FATAL EXCEPTION"; }
+# starting up over and over: does it ever freeze or close?
+for i in $(seq 14); do again 13; k 20 19; sleep 6; echo "start $i pid=$(adb shell pidof $P) bad=$(bad)" >> $O/starts.txt; done; s 17a-start 1
+# movies, opened and closed over and over
+again; k 82; sleep 1; k 19 19 19 23; sleep 9; k 23; sleep 4; k 23; sleep 10; k 20; s 24-movie 1; s 25-captions 5; k 22 22 22 22 22; s 26-skip 5; k 4; sleep 2
+for i in 1 2 3 4 5; do k 23; sleep 7; [ $i = 5 ] && s 27-again 1; k 4; sleep 2; done; echo "movies pid=$(adb shell pidof $P) bad=$(bad)" >> $O/starts.txt
+# flipping fast on Android: 80 quick presses, then slower ones at the pace of a person
+again; k 23; sleep 8; for x in $(seq 80); do echo '{"id":1,"command":"inject","events":[1,108,1,0,0,0,1,108,0,0,0,0]}' >&7; echo '{"id":1,"command":"delay","duration":90}' >&7; done; sleep 14; s 17-flip 3
+for x in $(seq 20); do adb shell input keyevent 19; sleep .6; done; for x in $(seq 12); do adb shell input keyevent 20; sleep 1.6; done; s 18-flip2 5; echo "flips pid=$(adb shell pidof $P) bad=$(bad)" >> $O/starts.txt
+# multiview, in and out several times
+again; for i in 1 2 3; do k 23; sleep 1; k 23; sleep 1; k 20 20 20 23; s 19-multi 3; k 23; s 20-two 8; k 23 23; sleep 1; k 22 22 23; s 21-three 9; k 23 22 22 23; s 21b-bigger 3; k 4; s 22-leave 1; k 22 23; s 23-left 7; k 4; sleep 1; k 23; sleep 2; k 4; sleep 3; done; echo "multi pid=$(adb shell pidof $P) bad=$(bad)" >> $O/starts.txt
+adb shell dumpsys dropbox --print data_app_anr | head -400 > $O/anr.txt; adb shell dumpsys dropbox --print data_app_native_crash | head -300 > $O/crash.txt
 kill $G; exec 7>&-
-adb logcat -d | grep -iE "flutter|tame|AndroidRuntime" | tail -150 > $O/logcat.txt
+adb logcat -d | grep -iE "flutter|tame|AndroidRuntime|ANR|DEBUG" | tail -400 > $O/logcat.txt
