@@ -12,7 +12,7 @@ if not os.path.exists(D+'/wide.ts'):
 now=int(time.time()); h=now-now%1800
 def e(s): return base64.b64encode(s.encode()).decode()
 CATS=[('1','US Entertainment'),('2','NHL Center Ice (Sports)'),('3','NFL Sunday Ticket / RedZone (Sports)'),('4','Christmas 24/7'),('5','Jamaican / Caribbean'),('6','Xite Music')]
-CH=[(100,'Greensboro NC CBS 2','1','2',1),(101,'Channel Four HD','1','4',0),(102,'News Twelve','1','12',0),(103,'Square Picture TV','1','7',0),(104,'Carib MTV_Classic','1','',0),(105,'Movie House','1','20',0),
+CH=[(100,'Greensboro NC CBS 2','1','2',1),(101,'Channel Four HD','1','4',0),(102,'News Twelve','1','12',0),(103,'Square Picture TV','1','7',0),(104,'Carib MTV_Classic','1','',0),(105,'Movie House','1','20',0),(106,'US | WRAL CBS 5','1','5',0),(107,'A&E HD','1','',0),(108,'HBO 2','1','',0),
  (713,'ANAHEIM DUCKS','2','A',0),(714,'BOSTON BRUINS','2','B',0),(715,'BUFFALO SABRES','2','C',0),(716,'CALGARY FLAMES','2','D',0),(800,'RedZone','3','R',0),(3000,'(Xmas) Top Christmas and Winter Movies All Day Long','4','',0),(3001,'(Xmas) Christmas Songs','4','',0),(1402,'Carib TVJ_Sports_Network','5','',0),(1403,'Island TV','5','',0)]+[(5000+i,f'Music {i+1}','6','',0) for i in range(60)]
 def epg(i):
     if i in (104,1403,3000,3001): return []
