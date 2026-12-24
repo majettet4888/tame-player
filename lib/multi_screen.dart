@@ -7,25 +7,28 @@ import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'search_match.dart';
 import 'shelf_card.dart';
 import 'state.dart';
 import 'tame_premium_look.dart';
 import 'theme.dart';
+import 'tv_bridge.dart';
 import 'widgets.dart';
 import 'xtream.dart';
 
 /// One channel on the screen, with its own player.
 class _Pane {
-  Channel ch;
+  final Channel ch;
   final Player player;
   final VideoController vc;
   final List<StreamSubscription> subs = [];
-  bool paused = false, picture = false, stuck = false;
+  bool paused = false, picture = false, stuck = false, set = false;
   late final Future<void> ready;
   int tries = 0, stops = 0;
   DateTime since = DateTime.now();
   String? problem;
   Timer? retry;
+  bool gone = false;
   _Pane(this.ch, this.player) : vc = VideoController(player, configuration: videoConfig());
 }
 
@@ -35,6 +38,9 @@ class MultiScreen extends StatefulWidget {
   final List<Channel> first;
   final bool maxed; // locked groups are already open
   const MultiScreen({super.key, required this.app, required this.first, this.maxed = false});
+
+  /// Done once every channel here has been let go.
+  static Future<void> get letGo => _MultiScreenState._line.timeout(const Duration(seconds: 3), onTimeout: () {});
 
   @override
   State<MultiScreen> createState() => _MultiScreenState();
@@ -67,11 +73,12 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    TvBridge.canListen().then((v) => _canListen = v);
     for (final c in widget.first.take(_max)) {
       panes.add(_make(c));
     }
     at = 0;
-    _sound();
+    _did('watching');
     _showName();
     _tick = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() {});
@@ -90,6 +97,9 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
       _drop(p);
     }
     _focus.dispose();
+    _scroll.dispose();
+    _typed.dispose();
+    _typing.dispose();
     super.dispose();
   }
 
@@ -99,7 +109,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     if (s == AppLifecycleState.paused) {
       for (final p in panes) {
         p.retry?.cancel();
-        p.player.stop();
+        _next(() => p.player.stop().timeout(const Duration(seconds: 3)));
       }
     } else if (s == AppLifecycleState.resumed) {
       for (final p in panes) {
@@ -129,9 +139,15 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     }));
     final (w0, h0) = sizeFrom(app.opt('vsize', ''));
     p.ready = readyPicture(p.player, p.vc, w: w0, h: h0);
-    _set(p).then((_) => _open(p));
+    _set(p).then((_) {
+      if (!p.gone) _open(p);
+    });
     return p;
   }
+
+  /// The box's video chip takes one start or stop at a time: each waits for the one before it.
+  static Future<void> _line = Future.value();
+  Future<void> _next(Future<void> Function() job) => _line = _line.then((_) => job()).catchError((_) {});
 
   Future<void> _set(_Pane p) async {
     final d = p.player.platform as dynamic;
@@ -147,33 +163,39 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
       'network-timeout': '20',
       'alang': app.opt('alang', 'eng,en'),
       'sid': 'no',
-      // only the channel you're on does any sound work
-      'aid': _on(p) ? 'auto' : 'no',
+      'mute': 'yes', // until _sound says which one you hear
       'user-agent': app.opt('ua', 'tame') == 'vlc' ? 'VLC/3.0.20 LibVLC/3.0.20' : 'TamePlayer/0.1',
     }.entries) {
       try {
         await d.setProperty(e.key, e.value);
       } catch (_) {}
     }
+    p.set = true;
+    _sound();
   }
 
   bool _on(_Pane p) => panes.isEmpty || (at < panes.length && identical(panes[at], p));
 
   void _open(_Pane p) {
     final c = app.client;
-    if (c == null || !panes.contains(p) && panes.isNotEmpty && !mounted) return;
-    p.since = DateTime.now();
+    if (c == null || p.gone) return;
     final hls = (app.opt('fmt', 'auto') == 'hls') != p.tries.isOdd;
     final url = c.liveUrl(p.ch.id, ext: hls ? 'm3u8' : 'ts');
-    p.ready.then((_) => p.player.open(Media(url)).timeout(const Duration(seconds: 7))).catchError((Object e) {
-      // the video engine got stuck: put a new one in the same spot
-      if (e is! TimeoutException || !mounted) return;
-      final i = panes.indexOf(p);
-      if (i < 0 || p.stuck) return;
-      debugPrint('tame: started a new player (multi)');
-      setState(() => panes[i] = _make(p.ch)..stuck = true);
-      _drop(p);
-      _sound();
+    _next(() async {
+      await p.ready;
+      if (p.gone || !mounted) return;
+      p.since = DateTime.now();
+      try {
+        await p.player.open(Media(url)).timeout(const Duration(seconds: 7));
+      } on TimeoutException {
+        // the video engine got stuck: put a new one in the same spot
+        final i = panes.indexOf(p);
+        if (!mounted || i < 0 || p.stuck) return;
+        debugPrint('tame: started a new player (multi)');
+        final fresh = _make(p.ch)..stuck = true;
+        setState(() => panes[i] = fresh);
+        _drop(p);
+      }
     });
   }
 
@@ -197,21 +219,42 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     _say('This box plays best with ${panes.length - 1} at a time');
   }
 
+  /// Every channel keeps its sound running, and the ones you're not on are muted. Turning the sound itself
+  /// off would throw it away: live TV can't go back for it, so it stayed quiet for up to 40 seconds.
   void _sound() {
     for (final p in panes) {
-      p.player.setAudioTrack(_on(p) ? AudioTrack.auto() : AudioTrack.no());
+      if (!p.set || p.gone) continue;
+      (p.player.platform as dynamic).setProperty('mute', _on(p) ? 'no' : 'yes').catchError((_) {});
     }
+    if (const bool.fromEnvironment('APPS')) _hear();
+  }
+
+  /// For the tests: asks the video engine itself which channels can be heard.
+  Future<void> _hear() async {
+    await Future.delayed(const Duration(milliseconds: 1200));
+    final out = <String>[];
+    for (final p in [...panes]) {
+      if (p.gone || !p.set) continue;
+      final d = p.player.platform as dynamic;
+      out.add('${p.ch.id}${_on(p) ? '*' : ''} mute=${await d.getProperty('mute')} sound=${await d.getProperty('audio-pts')}');
+    }
+    debugPrint('tame: hear ${out.join(' | ')}');
   }
 
   void _drop(_Pane p) {
+    if (p.gone) return;
+    p.gone = true;
     p.retry?.cancel();
     for (final s in p.subs) {
       s.cancel();
     }
-    p.player.stop();
+    _next(() => p.player.stop().timeout(const Duration(seconds: 3)));
     // after the picture has left the screen
-    Future.delayed(const Duration(milliseconds: 1200), p.player.dispose);
+    Future.delayed(const Duration(milliseconds: 1500), () => _next(() => p.player.dispose().timeout(const Duration(seconds: 3))));
   }
+
+  /// A line about what you were doing, in case it closes by itself.
+  void _did(String what) => app.did('Multiview with ${panes.length} channel${panes.length == 1 ? '' : 's'}: $what');
 
   // ---------------------------------------------------------------- little messages
 
@@ -247,6 +290,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
       ('Change channel', () => _openShelf(true)),
       if (panes.length > 1)
         (isBig ? 'All the same size' : 'Make it bigger', () {
+          _did('changing the sizes');
           setState(() => big = isBig ? -2 : at);
           _close();
         }),
@@ -261,11 +305,13 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
       }),
       ('Remove', () {
         if (panes.length == 1) return _leave();
+        _did('removing a channel');
         setState(() {
           _drop(panes.removeAt(at));
           big = big == at ? -1 : (big > at ? big - 1 : big);
           at = math.min(at, panes.length - 1);
         });
+        _did('watching');
         _sound();
         _close();
         _showName();
@@ -275,23 +321,35 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
 
   void _close() => setState(() => zone = 'watch');
 
-  void _leave() => Navigator.of(context).pop(panes[at].ch);
+  void _leave() {
+    final to = panes[at].ch;
+    // let go of every channel first, so the one you keep starts with the whole box to itself
+    for (final p in panes) {
+      _drop(p);
+    }
+    Navigator.of(context).pop(to);
+  }
 
   // ---------------------------------------------------------------- picking a channel: the same shelf as full screen
 
   List<(String, String, List<Channel>)> rows = const [];
   int rowIdx = 0, cardIdx = 0;
+  Map<int, int> _favNo = const {}; // your own numbers for your favorites
 
   void _openShelf(bool change) {
-    final fav = app.listFor(const ChannelGroup('__fav', '')), rec = app.listFor(const ChannelGroup('__recent', ''));
-    final id = panes[at].ch.catId;
-    final all = [for (final c in app.cats) if (c.id == id) (c.id, tidyGroup(c.name), app.listFor(c))];
+    // only what isn't on the screen already
+    bool free(Channel c) => !panes.any((p) => p.ch.id == c.id);
+    final all = app.listFor(const ChannelGroup('__fav', ''));
+    _favNo = {for (var i = 0; i < all.length; i++) all[i].id: i + 1};
+    final fav = all.where(free).toList(), rec = app.listFor(const ChannelGroup('__recent', '')).where(free).toList();
     rows = [
-      if (rec.isNotEmpty) ('__recent', 'Recent', rec),
+      if (rec.isNotEmpty) ('__recent', 'Recent', rec.take(5).toList()),
       if (fav.isNotEmpty) ('__fav', 'Favorites', fav),
-      for (final r in all) if (r.$3.isNotEmpty && !r.$3.every((c) => app.favs.contains(c.id))) r,
     ];
-    if (rows.isEmpty) return;
+    if (rows.isEmpty) {
+      _changing = change;
+      return _openGroups();
+    }
     setState(() {
       _changing = change;
       rowIdx = math.max(0, rows.indexWhere((r) => r.$1 == '__fav'));
@@ -301,6 +359,265 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     _listings();
   }
 
+  // ---- every channel: a list on the left, first the groups, then the channels in one
+
+  final Follow _scroll = Follow();
+  final TextEditingController _typed = TextEditingController();
+  final FocusNode _typing = FocusNode();
+  List<ChannelGroup> groups = const [];
+  ChannelGroup? group; // null = still picking a group
+  List<Channel> found = const [];
+  String how = ''; // while searching: ask | type | list
+  bool _canListen = false, _listening = false;
+  String _heard = '';
+  int gIdx = 0, cIdx = 0, askHow = 0;
+
+  void _openGroups() {
+    setState(() {
+      zone = 'groups';
+      groups = [for (final c in app.visibleCats) if (app.countFor(c) > 0) c];
+      group = null;
+      how = '';
+      gIdx = groups.isEmpty ? 0 : 1; // Search is on top
+    });
+    _scroll.fresh(gIdx, 54);
+  }
+
+  void _toGroup(ChannelGroup g) {
+    setState(() {
+      group = g;
+      found = app.listFor(g);
+      cIdx = 0;
+    });
+    _scroll.fresh(0, 54);
+    app.ensureEpg(found.take(12));
+  }
+
+  void _find(String q) {
+    final key = SearchKey(q);
+    final hits = <(int, Channel)>[];
+    if (!key.tooShort) {
+      for (final c in app.channels) {
+        if (app.hiddenCh.contains(c.id) || app.hiddenGroups.contains(c.catId)) continue;
+        final f = key.fits(app.nameOf(c));
+        if (f >= 0) hits.add((f * 2 + (app.favs.contains(c.id) ? 0 : 1), c));
+      }
+      hits.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.num.compareTo(b.$2.num));
+    }
+    setState(() {
+      found = [for (final h in hits.take(60)) h.$2];
+      cIdx = 0;
+      _heard = '';
+    });
+  }
+
+  void _search() {
+    _typed.clear();
+    setState(() {
+      found = const [];
+      _heard = '';
+      askHow = 0;
+      how = _canListen ? 'ask' : 'type';
+    });
+    if (how == 'type') _type();
+  }
+
+  void _type() {
+    setState(() => how = 'type');
+    WidgetsBinding.instance.addPostFrameCallback((_) => _typing.requestFocus());
+  }
+
+  Future<void> _speak() async {
+    if (_listening) return;
+    setState(() => _listening = true);
+    final t = await TvBridge.listen('Say a channel');
+    if (!mounted) return;
+    setState(() => _listening = false);
+    if (zone != 'groups') return;
+    if (t == null || t.trim().isEmpty) {
+      return setState(() => _heard = 'I didn\'t catch that. Try again, or type it.');
+    }
+    _find(t);
+    if (found.isEmpty) return setState(() => _heard = 'I heard "${t.trim()}", but no channel has that name.');
+    _choose();
+  }
+
+  /// One match is picked right away; with more, you pick from the list.
+  void _choose() {
+    if (found.isEmpty) return;
+    _typing.unfocus();
+    _focus.requestFocus();
+    if (found.length == 1) return _pick(found.first);
+    setState(() => how = 'list');
+    _scroll.fresh(cIdx, 54);
+  }
+
+  void _stopSearch() {
+    _typing.unfocus();
+    _focus.requestFocus();
+    setState(() {
+      how = '';
+      gIdx = 0;
+    });
+    _scroll.fresh(0, 54);
+  }
+
+  void _groupsAct(String a) {
+    if (how == 'ask') {
+      if (_listening) return;
+      if (a == 'up' || a == 'down') setState(() => askHow = 1 - askHow);
+      if (a == 'ok') askHow == 0 ? _speak() : _type();
+      if (a == 'back' || a == 'left') _stopSearch();
+      return;
+    }
+    if (how == 'type') {
+      if (a == 'back') _stopSearch();
+      return;
+    }
+    final channels = how == 'list' || group != null;
+    final n = channels ? found.length : groups.length + 1;
+    switch (a) {
+      case 'up':
+      case 'down':
+        if (n == 0) return;
+        final to = ((channels ? cIdx : gIdx) + (a == 'up' ? -1 : 1) + n) % n;
+        setState(() => channels ? cIdx = to : gIdx = to);
+        _scroll.to(to, 54);
+        if (channels) app.ensureEpg(found.skip(math.max(0, to - 6)).take(12));
+      case 'ok':
+      case 'right':
+        if (channels) {
+          if (a == 'ok' && found.isNotEmpty) _pick(found[cIdx]);
+        } else if (gIdx == 0) {
+          _search();
+        } else {
+          _toGroup(groups[gIdx - 1]);
+        }
+      case 'left':
+      case 'back':
+        if (how == 'list') return _stopSearch();
+        if (group != null) {
+          setState(() => group = null);
+          _scroll.fresh(gIdx, 54);
+        } else {
+          a == 'back' ? _close() : _openShelf(_changing);
+        }
+    }
+  }
+
+  Widget _groupsPanel() {
+    final channels = how == 'list' || how == 'type' || group != null;
+    Widget row(bool on, List<Widget> kids, VoidCallback tap) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: tap,
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            decoration: BoxDecoration(color: on ? Colors.white : null, borderRadius: BorderRadius.circular(8)),
+            child: Row(children: kids),
+          ),
+        );
+    Text t(String s, bool on, {double size = 20, FontWeight w = FontWeight.w500, Color? c}) =>
+        Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(size, w: w, c: on ? TameText.inkOnWhite : c ?? Colors.white));
+    Widget askRow(int i, IconData icon, String s) => SizedBox(
+          height: 74,
+          child: row(askHow == i, [
+            Icon(icon, size: 32, color: askHow == i ? const Color(0xFFC8551B) : Colors.white),
+            const SizedBox(width: 18),
+            t(s, askHow == i, size: 24, w: FontWeight.w700),
+          ], () {
+            askHow = i;
+            _act('ok');
+          }),
+        );
+    return Positioned(
+      left: 0,
+      top: 0,
+      bottom: 0,
+      width: 430,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          color: Color(0xF716171A),
+          border: Border(right: BorderSide(color: Color(0x40FFFFFF))),
+          boxShadow: [BoxShadow(color: Color(0xCC000000), blurRadius: 50)],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(26, 26, 26, 14),
+            child: Text(how.isNotEmpty ? 'Search' : group != null ? tidyGroup(group!.name) : _changing ? 'Change to' : 'All channels',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(28, w: FontWeight.w700, c: Colors.white)),
+          ),
+          if (how == 'ask') ...[askRow(0, Icons.mic_rounded, _listening ? 'Listening…' : 'Say it'), askRow(1, Icons.keyboard_rounded, 'Type it')],
+          if (how == 'type')
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+              child: TextField(
+                controller: _typed,
+                focusNode: _typing,
+                textInputAction: TextInputAction.done,
+                style: ts(20, c: Colors.white),
+                cursorColor: TameText.progress,
+                onChanged: _find,
+                onSubmitted: (_) => _choose(),
+                decoration: InputDecoration(
+                  hintText: 'Channel name',
+                  hintStyle: ts(18, c: TameText.about),
+                  filled: true,
+                  fillColor: const Color(0xFF2C2E33),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0x47FFFFFF), width: 2)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.white, width: 2)),
+                ),
+              ),
+            ),
+          if (_heard.isNotEmpty && how.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(26, 12, 26, 0), child: Text(_heard, style: ts(18, c: Colors.white, h: 1.35))),
+          Expanded(
+            child: how == 'ask'
+                ? const SizedBox.shrink()
+                : ListView.builder(
+                    key: ValueKey(channels),
+                    controller: _scroll.list,
+                    itemExtent: 54,
+                    itemCount: channels ? found.length : groups.length + 1,
+                    itemBuilder: (context, i) {
+                      if (channels) {
+                        final c = found[i];
+                        final on = i == cIdx;
+                        final up = panes.any((p) => p.ch.id == c.id);
+                        return row(on, [
+                          SizedBox(width: 56, child: t('${c.num}', on, size: 17, w: FontWeight.w600, c: TameText.gold)),
+                          Expanded(child: t(app.nameOf(c), on)),
+                          if (up) PlayMark(size: 22, color: on ? const Color(0xFFC8551B) : TameText.gold),
+                        ], () => _pick(c));
+                      }
+                      final on = i == gIdx;
+                      if (i == 0) {
+                        return row(on, [
+                          Icon(Icons.search_rounded, size: 25, color: on ? TameText.inkOnWhite : Colors.white),
+                          const SizedBox(width: 14),
+                          t('Search', on),
+                        ], _search);
+                      }
+                      final g = groups[i - 1];
+                      return row(on, [
+                        Expanded(child: t(tidyGroup(g.name), on)),
+                        t('${app.countFor(g)}', on, size: 16, c: TameText.quiet),
+                      ], () => _toGroup(g));
+                    },
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 10, 10, 16),
+            child: Row(children: [
+              Kbd('OK', !channels || how == 'ask' ? 'Open' : _changing ? 'Change to this' : 'Add this one'),
+              const SizedBox(width: 24),
+              const Kbd('BACK', 'Back'),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   void _listings() => app.ensureEpg(rows[rowIdx].$3.skip(math.max(0, cardIdx - 4)).take(9));
 
   void _pick(Channel c) {
@@ -308,19 +625,20 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     final i = panes.indexWhere((p) => p.ch.id == c.id);
     setState(() {
       zone = 'watch';
+      how = '';
+      group = null;
       if (i >= 0) {
         at = i;
       } else if (_changing) {
-        final p = panes[at];
-        p.ch = c;
-        p.picture = false;
-        p.problem = null;
-        p.paused = false;
-        p.tries = p.stops = 0;
-        _open(p);
+        // a fresh player in the same spot; the old one is let go first
+        _did('changing a channel');
+        final old = panes[at];
+        _drop(old);
+        panes[at] = _make(c);
       } else if (panes.length < _max) {
-        at = panes.length; // the new one is the one you hear
+        _did('adding a channel');
         panes.add(_make(c));
+        at = panes.length - 1; // the new one is the one you hear
       }
     });
     _sound();
@@ -389,9 +707,13 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
         if (a == 'left' || a == 'right') setState(() => askIdx = 1 - askIdx);
         if (a == 'back') _close();
         if (a == 'ok') askIdx == 1 ? _leave() : _close();
+      case 'groups':
+        _groupsAct(a);
       case 'shelf':
         final l = rows[rowIdx].$3;
-        if (a == 'left' || a == 'right') {
+        if (a == 'left' && cardIdx == 0) {
+          _openGroups();
+        } else if (a == 'left' || a == 'right') {
           setState(() => cardIdx = (cardIdx + (a == 'left' ? -1 : 1)).clamp(0, l.length - 1).toInt());
           _listings();
         } else if (a == 'up' || a == 'down') {
@@ -410,8 +732,17 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     }
   }
 
+  DateTime _leftAt = DateTime(2000);
   KeyEventResult _onKey(FocusNode n, KeyEvent e) {
     final k = e.logicalKey;
+    if (_typing.hasFocus) {
+      // the text box keeps its keys, except Down (to the list) and Back
+      if (k == LogicalKeyboardKey.arrowDown && e is KeyDownEvent) {
+        if (found.length > 1) _choose();
+        return KeyEventResult.handled;
+      }
+      if (k != LogicalKeyboardKey.goBack && k != LogicalKeyboardKey.escape && k != LogicalKeyboardKey.browserBack) return KeyEventResult.ignored;
+    }
     final back = k == LogicalKeyboardKey.escape ||
         k == LogicalKeyboardKey.goBack ||
         k == LogicalKeyboardKey.browserBack ||
@@ -425,7 +756,11 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     if (k == LogicalKeyboardKey.arrowLeft) a = 'left';
     if (k == LogicalKeyboardKey.arrowRight) a = 'right';
     if (e is KeyRepeatEvent) {
-      if (a != null && zone == 'shelf') _act(a); // only the shelf scrolls while you hold
+      // only the shelf and the lists scroll while you hold; holding Left stops at the first channel
+      if (a != null && (zone == 'shelf' && !(a == 'left' && cardIdx == 0) || zone == 'groups' && (a == 'up' || a == 'down'))) {
+        if (a == 'left') _leftAt = DateTime.now();
+        _act(a);
+      }
       return KeyEventResult.handled;
     }
     if (back) a = 'back';
@@ -438,6 +773,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     }
     if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.keyM) a = 'menu';
     if (a == null) return KeyEventResult.ignored;
+    if (a == 'left' && zone == 'shelf' && cardIdx == 0 && DateTime.now().difference(_leftAt).inMilliseconds < 300) return KeyEventResult.handled;
     _act(a);
     return KeyEventResult.handled;
   }
@@ -511,6 +847,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
       _pane(at, full ? const Rect.fromLTWH(0, 0, sw, sh) : r[at], false),
       if (zone == 'menu') _menuBar(),
       if (zone == 'shelf') _shelf(),
+      if (zone == 'groups') _groupsPanel(),
       if (zone == 'ask')
         Positioned.fill(
           child: AskBox(
@@ -640,7 +977,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
   }
 
   Widget _shelf() {
-    const w = 244.0, h = 146.0, gap = 16.0, side = 48.0, dark = Color(0xFF0C0C0E);
+    const w = 244.0, h = 162.0, gap = 16.0, side = 48.0, dark = Color(0xFF0C0C0E);
     final (id, title, l) = rows[rowIdx];
     final i0 = cardIdx.clamp(0, l.length - 1).toInt();
     final first = math.max(0, i0 - 3);
@@ -658,7 +995,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
             child: ShelfCard(
               app: app,
               ch: l[i],
-              number: id == '__fav' ? i + 1 : l[i].num,
+              number: id == '__fav' ? _favNo[l[i].id] ?? l[i].num : l[i].num,
               playing: panes.any((p) => p.ch.id == l[i].id),
               focused: i == i0,
               now: now,
@@ -687,7 +1024,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
             left: side,
             bottom: 17,
             child: Row(children: [
-              const Kbd('◀▶', 'Channels'),
+              cardIdx == 0 ? const Kbd('◀', 'All channels') : const Kbd('◀▶', 'Channels'),
               if (rowIdx > 0) ...[const SizedBox(width: 34), Kbd('▲', rows[rowIdx - 1].$2)],
               if (rowIdx < rows.length - 1) ...[const SizedBox(width: 34), Kbd('▼', rows[rowIdx + 1].$2)],
               const SizedBox(width: 34),

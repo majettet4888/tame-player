@@ -68,7 +68,15 @@ class TvBridge {
 
   static Future<String> maker() async => (await _call<String>('maker') ?? '').toLowerCase();
 
-  /// When and why Android closed the app without being asked. null = it never did.
-  static Future<String?> lastCrash() => _call<String>('lastCrash');
-  static Future<bool> canListen() async => await _call<bool>('canListen') ?? false;
+  /// When and why Android closed the app without being asked, the newest first. Empty = it never did.
+  static const _pretend = bool.fromEnvironment('APPS'); // only in the picture tests on a laptop
+  static Future<List<Map<String, dynamic>>> lastCrash() async => [
+        if (_pretend) ...[
+          {'when': 'Dec 24, 10:06 AM', 'why': 'video', 'code': 'SIGSEGV', 'trace': 'thread: demux\nav_read_frame  libavformat.so\nmpv_render  libmpv.so'},
+          {'when': 'Dec 22, 8:41 PM', 'why': 'memory', 'code': '9'},
+        ],
+        for (final e in await _call<List<Object?>>('lastCrash') ?? const [])
+          if (e is Map) {for (final x in e.entries) '${x.key}': x.value},
+      ];
+  static Future<bool> canListen() async => await _call<bool>('canListen') ?? _pretend;
 }
