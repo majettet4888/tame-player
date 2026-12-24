@@ -1245,7 +1245,8 @@ class NativePlayer extends PlatformPlayer {
 
     // Tame Player: hand it over without waiting on the video engine. The blocking call could freeze
     // the whole app when a channel started at the same moment as its picture was being set up.
-    await _setPropertyString(property, value);
+    // They still go through one after another, in order.
+    unawaited(_setPropertyString(property, value));
   }
 
   /// Retrieves the value of a property from the internal libmpv instance of this [Player].
@@ -2780,7 +2781,8 @@ class NativePlayer extends PlatformPlayer {
   final List<Future<void> Function()> onUnloadHooks = [];
 
   /// Synchronization & mutual exclusion between methods of this class.
-  static final Lock lock = Lock();
+  /// Tame Player: one for each player (it was shared), so one that gets stuck can't stop the others.
+  final Lock lock = Lock();
 
   /// [HashMap] for retrieving previously fetched audio-bitrate(s).
   static final HashMap<String, double> audioBitrateCache =

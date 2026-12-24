@@ -175,6 +175,8 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
     player = Player(configuration: const PlayerConfiguration(bufferSize: 32 * 1024 * 1024));
     vc = VideoController(player, configuration: videoConfig(compat: compat));
     _playerReady = true;
+    final (w0, h0) = sizeFrom(app.opt('vsize', ''));
+    _picReady = readyPicture(player, vc, w: w0, h: h0);
     _subs.add(player.stream.buffering.listen((b) {
       if (!mounted) return;
       if (b) _onStall();
@@ -184,6 +186,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       if (!mounted) return;
       setState(() {
         hasVideo = (w ?? 0) > 0;
+        if (hasVideo) _keepSize();
         if (hasVideo) {
           _retries = 0;
           playError = null;
@@ -208,6 +211,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   }
 
   bool _playerReady = false;
+  Future<void> _picReady = Future.value();
 
   /// A channel that keeps stopping gets more loaded ahead, without anyone touching a setting.
   void _onStall() {
@@ -563,6 +567,13 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   /// One channel at a time: a new one waits until the one before it has finished opening or closing.
   String? _want;
   bool _opening = false;
+  int _stuck = 0;
+  /// The next start gets the picture ready at this size.
+  void _keepSize() => Future.delayed(const Duration(seconds: 3), () {
+        final s = '${player.state.width}x${player.state.height}';
+        if (mounted && (player.state.height ?? 0) > 0 && app.opt('vsize', '') != s) app.setOpt('vsize', s);
+      });
+
   Future<void> _load(String url) async {
     _want = url;
     if (_opening) return;
@@ -571,8 +582,18 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       final u = _want!;
       _want = null;
       try {
+        await _picReady;
         await player.open(Media(u)).timeout(const Duration(seconds: 6));
+      } on TimeoutException {
+        // the video engine got stuck: leave it behind and carry on with a new one
+        if (!mounted) break;
+        debugPrint('tame: started a new player (live)');
+        _startPlayer(compat: _compat);
+        _want ??= playingId == null ? null : u;
+        if (++_stuck > 3) break;
+        continue;
       } catch (_) {}
+      _stuck = 0;
     }
     _opening = false;
   }
