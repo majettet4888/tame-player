@@ -399,7 +399,7 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
               controller: vc,
               controls: NoVideoControls,
               fill: Colors.black,
-              subtitleViewConfiguration: captionLook(widget.app.opt('capsize', 'l')),
+              subtitleViewConfiguration: captionLook(widget.app.opt('capsize', 'l'), lift: osd || !playing ? 175 : 0), // up out of the way of the time bar
             ),
             if (buffering && error == null)
               const Center(child: SizedBox(width: 48, height: 48, child: CircularProgressIndicator(color: TP.orange, strokeWidth: 3))),

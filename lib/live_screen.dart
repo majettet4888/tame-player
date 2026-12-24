@@ -1865,6 +1865,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
   final HoldSense _rightHold = HoldSense(), _backHold = HoldSense(), _anyHold = HoldSense();
   bool _rightIn = false, _backIn = false; // the press started in the guide
   int _rightTaps = 0;
+  (DateTime, DateTime, bool) _rightFrom = (DateTime(2000), DateTime(2000), false);
   Timer? _rightWait;
 
   void _rightGo() {
@@ -1992,7 +1993,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
             _rightGo();
           } else {
             // could still be a wheel turning one long press into many short ones
-            _rightWait = Timer(const Duration(milliseconds: 130), _rightGo);
+            _rightWait = Timer(Duration(milliseconds: _rightHold.blink ? 260 : 130), _rightGo);
           }
         }
         return KeyEventResult.handled;
@@ -2001,11 +2002,19 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
       if (_rightHold.isNew) {
         _rightGo();
         _rightIn = area == Area.guide && _remCh == null && _moving == null;
+        _rightFrom = (cursor, win, _past);
       } else if (_rightIn) {
         _rightWait?.cancel();
         if (held) {
           _rightTaps = 0;
-          if (area == Area.guide) _openQuick();
+          if (area == Area.guide) {
+            // on a slow box a turn or two may have slipped through: put the guide back where it was
+            final (c, w, p) = _rightFrom;
+            cursor = c;
+            win = w;
+            _past = p;
+            _openQuick();
+          }
         }
       }
       if (_rightIn) return KeyEventResult.handled;

@@ -181,7 +181,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     p.stops++;
     if (p.stops < 3 || _told || panes.length < 3) return;
     _told = true;
-    _say('This looks like too many at once. Try ${panes.length - 1}');
+    _say('This box plays best with ${panes.length - 1} at a time');
   }
 
   void _sound() {
@@ -502,7 +502,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
         Positioned.fill(
           child: AskBox(
             title: 'Leave multiview?',
-            sub: '${app.nameOf(panes[at].ch)} goes to full screen. ${panes.length > 1 ? 'The others stop.' : ''}',
+            sub: '${app.nameOf(panes[at].ch)} goes to full screen.${panes.length > 1 ? '\nThe others stop.' : ''}',
             no: 'Stay',
             yes: 'Leave',
             at: askIdx,
