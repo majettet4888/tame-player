@@ -2633,7 +2633,7 @@ class _LiveScreenState extends State<LiveScreen> with SingleTickerProviderStateM
 
   Widget _shelfPanel() {
     final now = DateTime.now();
-    const w = 244.0, h = 146.0, gap = 16.0, side = 48.0;
+    const w = 244.0, h = 162.0, gap = 16.0, side = 48.0;
     final (_, _, l) = _shelf[shelfRow];
     final at = clampI(shelfIdx, 0, l.length - 1);
     final first = math.max(0, at - 3); // the next card always peeks in

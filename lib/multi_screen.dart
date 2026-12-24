@@ -226,6 +226,19 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
       if (!p.set || p.gone) continue;
       (p.player.platform as dynamic).setProperty('mute', _on(p) ? 'no' : 'yes').catchError((_) {});
     }
+    if (const bool.fromEnvironment('APPS')) _hear();
+  }
+
+  /// For the tests: asks the video engine itself which channels can be heard.
+  Future<void> _hear() async {
+    await Future.delayed(const Duration(milliseconds: 1200));
+    final out = <String>[];
+    for (final p in [...panes]) {
+      if (p.gone || !p.set) continue;
+      final d = p.player.platform as dynamic;
+      out.add('${p.ch.id}${_on(p) ? '*' : ''} mute=${await d.getProperty('mute')} sound=${await d.getProperty('audio-pts')}');
+    }
+    debugPrint('tame: hear ${out.join(' | ')}');
   }
 
   void _drop(_Pane p) {
@@ -321,9 +334,14 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
 
   List<(String, String, List<Channel>)> rows = const [];
   int rowIdx = 0, cardIdx = 0;
+  Map<int, int> _favNo = const {}; // your own numbers for your favorites
 
   void _openShelf(bool change) {
-    final fav = app.listFor(const ChannelGroup('__fav', '')), rec = app.listFor(const ChannelGroup('__recent', ''));
+    // only what isn't on the screen already
+    bool free(Channel c) => !panes.any((p) => p.ch.id == c.id);
+    final all = app.listFor(const ChannelGroup('__fav', ''));
+    _favNo = {for (var i = 0; i < all.length; i++) all[i].id: i + 1};
+    final fav = all.where(free).toList(), rec = app.listFor(const ChannelGroup('__recent', '')).where(free).toList();
     rows = [
       if (rec.isNotEmpty) ('__recent', 'Recent', rec.take(5).toList()),
       if (fav.isNotEmpty) ('__fav', 'Favorites', fav),
@@ -959,7 +977,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
   }
 
   Widget _shelf() {
-    const w = 244.0, h = 146.0, gap = 16.0, side = 48.0, dark = Color(0xFF0C0C0E);
+    const w = 244.0, h = 162.0, gap = 16.0, side = 48.0, dark = Color(0xFF0C0C0E);
     final (id, title, l) = rows[rowIdx];
     final i0 = cardIdx.clamp(0, l.length - 1).toInt();
     final first = math.max(0, i0 - 3);
@@ -977,7 +995,7 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
             child: ShelfCard(
               app: app,
               ch: l[i],
-              number: id == '__fav' ? i + 1 : l[i].num,
+              number: id == '__fav' ? _favNo[l[i].id] ?? l[i].num : l[i].num,
               playing: panes.any((p) => p.ch.id == l[i].id),
               focused: i == i0,
               now: now,
