@@ -4,8 +4,8 @@ cd "$GITHUB_WORKSPACE"; mkdir -p /tmp/intro
 APP=./build/linux/x64/profile/bundle/tame_player
 place(){ W=$(xdotool search --onlyvisible --class tame | tail -1); xdotool windowmove $W 0 0; xdotool windowsize $W 1920 1080; sleep $1; xdotool windowmove $W 0 0; xdotool windowfocus $W; sleep 1; }
 shot(){ sleep ${2:-1.5}; import -window root -crop 1920x1080+1+20 +repage /tmp/shots/$1.png; }
-k(){ for x in "$@"; do xdotool key $x; sleep .35; done; }
-n(){ for x in $(seq $1); do xdotool key $2; sleep .22; done; }
+k(){ local x; for x in "$@"; do xdotool key $x; sleep .35; done; }
+n(){ local x; for x in $(seq $1); do xdotool key $2; sleep .22; done; }
 hold(){ xdotool keydown $1; sleep 1; xdotool keyup $1; sleep .5; }
 menu(){ xdotool key m; sleep .8; }
 # the intro, frame by frame
