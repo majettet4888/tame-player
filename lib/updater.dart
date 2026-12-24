@@ -6,6 +6,8 @@ import 'package:archive/archive_io.dart';
 
 import 'package:http/http.dart' as http;
 
+import 'tv_bridge.dart';
+
 /// Build number baked in by GitHub when it builds the app (0 = built by hand).
 const int kBuild = int.fromEnvironment('BUILD', defaultValue: 0);
 
@@ -40,28 +42,50 @@ Future<UpdateInfo?> checkForUpdate() async {
   return null;
 }
 
-bool get canInstallUpdates => Platform.isWindows;
+bool get canInstallUpdates => Platform.isWindows || Platform.isAndroid;
+
+/// Gets the new version and installs it. Android always asks once before it installs.
+Future<String?> installUpdate(UpdateInfo u, void Function(double progress) onProgress) async {
+  if (!Platform.isAndroid) {
+    await installWindowsUpdate(u, onProgress);
+    return null;
+  }
+  if (!await TvBridge.mayInstall()) return 'permission';
+  final dir = await TvBridge.cacheDir();
+  if (dir == null) throw Exception('No room for the update');
+  final f = File('$dir/TamePlayer.apk');
+  await _download(u.url, f, onProgress);
+  onProgress(1);
+  if (!await TvBridge.install(f.path)) throw Exception('The installer did not open');
+  return null;
+}
+
+Future<void> _download(String url, File to, void Function(double progress) onProgress) async {
+  final client = http.Client();
+  try {
+    final res = await client.send(http.Request('GET', Uri.parse(url)));
+    if (res.statusCode != 200) throw Exception('Download failed (${res.statusCode})');
+    final total = res.contentLength ?? 0;
+    var got = 0, told = 0;
+    final sink = to.openWrite();
+    await for (final chunk in res.stream) {
+      sink.add(chunk);
+      got += chunk.length;
+      final pc = total > 0 ? got * 100 ~/ total : 0;
+      if (pc > told && pc < 100) onProgress((told = pc) / 100);
+    }
+    await sink.close();
+    if (total > 0 && got != total) throw Exception('The download stopped early');
+  } finally {
+    client.close();
+  }
+}
 
 /// Windows: downloads the new build, then a small script swaps the files and reopens the app.
 Future<void> installWindowsUpdate(UpdateInfo u, void Function(double progress) onProgress) async {
   final tmp = await Directory.systemTemp.createTemp('tameplayer_update');
   final zip = File('${tmp.path}\\update.zip');
-  final client = http.Client();
-  try {
-    final res = await client.send(http.Request('GET', Uri.parse(u.url)));
-    if (res.statusCode != 200) throw Exception('Download failed (${res.statusCode})');
-    final total = res.contentLength ?? 0;
-    var got = 0;
-    final sink = zip.openWrite();
-    await for (final chunk in res.stream) {
-      sink.add(chunk);
-      got += chunk.length;
-      if (total > 0) onProgress(got / total);
-    }
-    await sink.close();
-  } finally {
-    client.close();
-  }
+  await _download(u.url, zip, onProgress);
 
   final exe = Platform.resolvedExecutable;
   final appDir = File(exe).parent.path;

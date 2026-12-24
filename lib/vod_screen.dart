@@ -43,7 +43,7 @@ class VodScreen extends StatefulWidget {
   State<VodScreen> createState() => _VodScreenState();
 }
 
-class _VodScreenState extends State<VodScreen> {
+class _VodScreenState extends State<VodScreen> with WidgetsBindingObserver {
   AppState get app => widget.app;
   bool get series => widget.series;
   TameLook get look => widget.look;
@@ -102,6 +102,7 @@ class _VodScreenState extends State<VodScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadCats();
     TvBridge.canListen().then((v) {
       if (mounted) setState(() => canListen = v);
@@ -110,6 +111,7 @@ class _VodScreenState extends State<VodScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _focus.dispose();
     _menuScroll.dispose();
     _searchCtl.dispose();
@@ -492,11 +494,11 @@ class _VodScreenState extends State<VodScreen> {
     return parts.join('  ·  ');
   }
 
-  void _play(String url, String title, String subtitle, String key, int startAt) {
+  void _play(VodPlay p) {
     app.addWatching(sel!);
     Navigator.of(context)
         .push(MaterialPageRoute(
-          builder: (_) => VodPlayer(app: app, url: url, title: title, subtitle: subtitle, resumeKey: key, startAt: startAt),
+          builder: (_) => VodPlayer(app: app, play: p),
         ))
         .then((_) {
       if (!mounted) return;
@@ -510,7 +512,8 @@ class _VodScreenState extends State<VodScreen> {
     if (v == null) return;
     final md = info['movie_data'] is Map ? info['movie_data'] as Map : const {};
     final key = 'm${v.id}';
-    _play(client!.movieUrl(v.id, '${md['container_extension'] ?? v.ext}'), v.title, 'Movie', key, resume ? app.vodPos(key) : 0);
+    _play(VodPlay(client!.movieUrl(v.id, '${md['container_extension'] ?? v.ext}'), v.title, 'Movie', key,
+        startAt: resume ? app.vodPos(key) : 0, capKey: key));
   }
 
   String _epName(Episode e) {
@@ -521,10 +524,31 @@ class _VodScreenState extends State<VodScreen> {
   void _playEpisode(Episode e) {
     final v = sel;
     if (v == null) return;
-    final key = 'e${e.id}';
-    _play(client!.episodeUrl(e.id, e.ext), _epName(e), '${v.title}  ·  S${e.season} E${e.number}', key,
-        app.vodPos(key));
+    _play(_playOf(v, e));
   }
+
+  /// One episode, and how to get to the one after it (also into the next season).
+  VodPlay _playOf(VodItem v, Episode e) => VodPlay(
+        client!.episodeUrl(e.id, e.ext),
+        _epName(e),
+        '${v.title}  ·  S${e.season} E${e.number}',
+        'e${e.id}',
+        startAt: app.vodPos('e${e.id}'),
+        capKey: 's${v.id}',
+        next: () {
+          final all = [for (final s in seasons) for (final x in episodes[s] ?? const <Episode>[]) x];
+          final i = all.indexWhere((x) => x.id == e.id);
+          return i < 0 || i + 1 >= all.length ? null : _playOf(v, all[i + 1]);
+        },
+        started: () {
+          // the list behind follows along
+          final s = seasons.indexOf(e.season);
+          if (s < 0) return;
+          seasonIdx = s;
+          epIdx = math.max(0, _eps.indexWhere((x) => x.id == e.id));
+          epTop = math.max(0, epIdx - 2);
+        },
+      );
 
   List<Episode> get _eps => seasons.isEmpty ? const [] : (episodes[seasons[_cl(seasonIdx, 0, seasons.length - 1)]] ?? const []);
 
@@ -570,27 +594,57 @@ class _VodScreenState extends State<VodScreen> {
     _focus.requestFocus();
   }
 
+  static String _plain(String s) => s.toLowerCase().replaceAll(RegExp(r"['’.,:!?]"), '').replaceAll(RegExp(r'[\s\-–_]+'), ' ').trim();
+
+  /// The best match first: the exact name, then names that start with it, then names with it inside,
+  /// and last the ones an actor by that name is in.
   void _find(String q) {
-    final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    final out = <VodItem>[];
-    if (q.trim().length >= 2) {
+    final t = _plain(q);
+    final words = t.split(' ').where((w) => w.isNotEmpty).toList();
+    final out = <(int, VodItem)>[];
+    if (t.length >= 2) {
       final seen = <int>{};
       final all = app.vodAll[series] ?? [for (final e in app.vodLists.entries) if (e.key.startsWith('$series:')) ...e.value];
-      final first = <VodItem>[], rest = <VodItem>[];
       for (final v in all) {
-        final n = v.name.toLowerCase();
-        if (!words.every(n.contains) || !seen.add(v.id)) continue;
-        (n.startsWith(words.first) ? first : rest).add(v);
-        if (first.length > 140) break;
+        final n = _plain(v.title);
+        final s = n == t
+            ? 0
+            : n.startsWith('$t ')
+                ? 1
+                : n.startsWith(t)
+                    ? 2
+                    : ' $n'.contains(' $t')
+                        ? 3
+                        : n.contains(t)
+                            ? 4
+                            : words.every(n.contains)
+                                ? 5
+                                : v.cast.isNotEmpty && words.every(_plain(v.cast).contains)
+                                    ? 6
+                                    : -1;
+        if (s >= 0 && seen.add(v.id)) out.add((s, v));
       }
-      out
-        ..addAll(first)
-        ..addAll(rest);
+      // equally good: the newest first
+      out.sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : b.$2.yearNum.compareTo(a.$2.yearNum));
     }
     setState(() {
-      found = out.take(140).toList();
+      found = [for (final e in out.take(140)) e.$2];
       foundIdx = 0;
     });
+  }
+
+  // the TV keyboard takes the first Back for itself; with nothing typed, that one Back closes the search too
+  bool _kbdUp = false;
+  @override
+  void didChangeMetrics() {
+    if (!mounted || zone != 'search') return;
+    final up = View.of(context).viewInsets.bottom > 0;
+    final closed = _kbdUp && !up;
+    _kbdUp = up;
+    if (closed && _searchCtl.text.isEmpty && !listening && !_inResults) {
+      _backKeyAt = _lastBack = DateTime.now();
+      _closeSearch();
+    }
   }
 
   Future<void> _speak() async {
@@ -940,27 +994,7 @@ class _VodScreenState extends State<VodScreen> {
         if (zone == 'search' || (zone == 'detail' && _detailFrom == 'search')) _searchView(),
         if (zone == 'menu') _menu(),
         if (zone == 'detail' && sel != null) _detail(),
-        if (toast != null)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 34,
-            child: Center(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(14, 9, 24, 9),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(28),
-                  boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 24, offset: Offset(0, 8))],
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  const FavMark(size: 28),
-                  const SizedBox(width: 12),
-                  Text(toast!, style: ts(19, w: FontWeight.w600, c: TameText.inkOnWhite)),
-                ]),
-              ),
-            ),
-          ),
+        if (toast != null) Positioned(right: 30, bottom: 34, child: CornerNote(toast!)),
       ]);
 
   Widget _pill(int i, List<Widget> children, VoidCallback onTap) {
@@ -1327,11 +1361,11 @@ class _VodScreenState extends State<VodScreen> {
           left: side,
           top: 92,
           child: Row(children: [
-            Kbd('▲', 'Speak', labelColor: TameText.about),
+            Kbd('▲', 'Speak'),
             SizedBox(width: 26),
-            Kbd('▼', 'Results', labelColor: TameText.about),
+            Kbd('▼', 'Results'),
             SizedBox(width: 26),
-            Kbd('BACK', 'Close', labelColor: TameText.about),
+            Kbd('BACK', 'Close'),
           ]),
         ),
         Positioned(
@@ -1503,9 +1537,9 @@ class _VodScreenState extends State<VodScreen> {
           left: 60,
           bottom: 16,
           child: Row(children: [
-            Kbd('OK', 'Choose', labelColor: TameText.about),
+            Kbd('OK', 'Choose'),
             SizedBox(width: 26),
-            Kbd('BACK', 'Back to the list', labelColor: TameText.about),
+            Kbd('BACK', 'Back to the list'),
           ]),
         ),
       ]),

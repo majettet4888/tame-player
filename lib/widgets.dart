@@ -393,6 +393,7 @@ class HoldSense {
 
   int _start = 0, _down = 0, _n = 0;
   bool _any = false, _blink = false, _repeated = false;
+  bool get blink => _blink; // let go faster than a thumb can
   bool repeats = false; // this remote says "still held", so a tap never has to wait to be sure
   bool fired = false; // this press has become a hold
   bool isNew = false; // the first signal of a press
@@ -499,3 +500,43 @@ String tidyEpisode(String title, String show) {
 String sharp(String url, {bool wide = false}) => url.replaceFirstMapped(
     RegExp(r'(image\.tmdb\.org/t/p/)w(\d+)(?=/)'),
     (m) => int.parse(m[2]!) < (wide ? 1280 : 500) ? '${m[1]}${wide ? 'w1280' : 'w500'}' : m[0]!);
+
+
+/// Captions: big white letters with a soft dark edge, no box behind them.
+SubtitleViewConfiguration captionLook(String size) => SubtitleViewConfiguration(
+      style: TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: const {'m': 38.0, 'xl': 66.0}[size] ?? 52.0,
+        height: 1.25,
+        fontWeight: FontWeight.w600,
+        color: Colors.white,
+        decoration: TextDecoration.none,
+        shadows: const [
+          Shadow(color: Color(0xE6000000), blurRadius: 3, offset: Offset(1.5, 1.5)),
+          Shadow(color: Color(0xE6000000), blurRadius: 3, offset: Offset(-1.5, -1.5)),
+          Shadow(color: Color(0xE6000000), blurRadius: 3, offset: Offset(1.5, -1.5)),
+          Shadow(color: Color(0xE6000000), blurRadius: 3, offset: Offset(-1.5, 1.5)),
+          Shadow(color: Color(0x99000000), blurRadius: 14),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(40, 0, 40, 40),
+    );
+
+/// The same pop-up message everywhere: charcoal, down in the corner.
+class CornerNote extends StatelessWidget {
+  final String text;
+  const CornerNote(this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(maxWidth: 520),
+        padding: const EdgeInsets.fromLTRB(20, 17, 26, 17),
+        decoration: charcoalBox(radius: 14, line: const Color(0x40FFFFFF)).copyWith(
+          boxShadow: const [BoxShadow(color: Color(0xA6000000), blurRadius: 30, offset: Offset(0, 12))],
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const FavMark(size: 38),
+          const SizedBox(width: 16),
+          Flexible(child: Text(text, maxLines: 3, style: ts(22, w: FontWeight.w600, c: Colors.white, h: 1.25))),
+        ]),
+      );
+}

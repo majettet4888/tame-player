@@ -7,15 +7,20 @@ import 'package:http/http.dart' as http;
 class Account {
   final String name, server, user, pass;
 
+  /// A second address for the same service, used by itself when the first one doesn't answer.
+  final String alt;
+
   /// Stays the same when the login is edited, so favorites, hidden channels,
   /// reminders etc. carry over to the new server/username/password.
   final String id;
-  Account({required this.name, required this.server, required this.user, required this.pass, String? id})
+  Account({required this.name, required this.server, required this.user, required this.pass, this.alt = '', String? id})
       : id = id ?? '$server|$user';
 
   String get key => id;
 
-  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'server': server, 'user': user, 'pass': pass};
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'server': server, 'user': user, 'pass': pass, 'alt': alt};
+
+  Account get swapped => Account(id: id, name: name, server: alt, user: user, pass: pass, alt: server);
 
   factory Account.fromJson(Map<String, dynamic> j) => Account(
         id: j['id'] == null ? null : '${j['id']}',
@@ -23,6 +28,7 @@ class Account {
         server: '${j['server'] ?? ''}',
         user: '${j['user'] ?? ''}',
         pass: '${j['pass'] ?? ''}',
+        alt: '${j['alt'] ?? ''}',
       );
 }
 
@@ -65,6 +71,7 @@ class VodItem {
   final String? poster;
   final bool series;
   final String catId, genre;
+  final String cast; // who's in it, when the provider says so
   final String? backdrop;
   final int added; // when the provider added it (seconds)
 
@@ -91,6 +98,7 @@ class VodItem {
 
   const VodItem({
     this.genre = '',
+    this.cast = '',
     this.backdrop,
     this.added = 0,
     this.catId = '',
@@ -278,6 +286,7 @@ class XtreamClient {
         catId: '${v['category_id'] ?? ''}',
         plot: '${v['plot'] ?? ''}'.trim(),
         genre: '${v['genre'] ?? ''}'.trim(),
+        cast: '${v['cast'] ?? v['actors'] ?? ''}'.trim(),
         backdrop: firstImage(v['backdrop_path']),
         added: _toInt(series ? v['last_modified'] : v['added']),
       ));

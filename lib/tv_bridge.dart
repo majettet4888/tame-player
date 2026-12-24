@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 /// An app installed on this TV box.
@@ -34,6 +36,33 @@ class TvBridge {
 
   /// Opens the listening screen and gives back what was said. null = nothing heard or not available.
   static Future<String?> listen(String prompt) => _call<String>('listen', prompt);
+  static Future<bool> mayInstall() async => await _call<bool>('mayInstall') ?? false;
+  static Future<bool> install(String path) async => await _call<bool>('install', path) ?? false;
+  static Future<String?> cacheDir() => _call<String>('cacheDir');
+
+  // the backup file: on a TV box in the app's own space and in Downloads, on a laptop in Documents
+  static File get _file => File('${Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'] ?? '.'}${Platform.pathSeparator}Documents${Platform.pathSeparator}Tame Player backup.json');
+
+  static Future<String?> saveBackup(String text) async {
+    if (Platform.isAndroid) return _call<String>('saveBackup', text);
+    try {
+      await _file.parent.create(recursive: true);
+      await _file.writeAsString(text);
+      return _file.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<String?> readBackup() async {
+    if (Platform.isAndroid) return _call<String>('readBackup');
+    try {
+      return await _file.readAsString();
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<String> maker() async => (await _call<String>('maker') ?? '').toLowerCase();
 
   /// When and why Android closed the app without being asked. null = it never did.
