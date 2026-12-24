@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:media_kit/media_kit.dart' show Player;
 import 'package:media_kit_video/media_kit_video.dart';
 
 
@@ -328,6 +329,28 @@ class TagPill extends StatelessWidget {
   }
 }
 
+
+/// Gets the place for the picture ready before a channel starts. Without this the box sets the picture up
+/// twice (once to learn its size, then again), which is slower and could leave a channel stuck.
+Future<void> readyPicture(Player p, VideoController vc, {int w = 1280, int h = 720}) async {
+  if (!Platform.isAndroid) return;
+  try {
+    final handle = await p.handle.timeout(const Duration(seconds: 3));
+    await vc.platform.future.timeout(const Duration(seconds: 3));
+    await const MethodChannel('com.alexmercerind/media_kit_video').invokeMethod(
+        'VideoOutputManager.SetSurfaceSize', {'handle': '$handle', 'width': '$w', 'height': '$h'}).timeout(const Duration(seconds: 2));
+    for (var i = 0; i < 20 && vc.rect.value == null; i++) {
+      await Future.delayed(const Duration(milliseconds: 25));
+    }
+    await Future.delayed(const Duration(milliseconds: 60));
+  } catch (_) {}
+}
+
+/// The picture size to get ready for: the same as last time, which it nearly always is.
+(int, int) sizeFrom(String saved) {
+  final s = saved.split('x').map(int.tryParse).toList();
+  return s.length == 2 && s[0] != null && s[1] != null ? (s[0]!, s[1]!) : (1280, 720);
+}
 
 /// How video is drawn. On Android TV boxes the "fast" path hands the stream straight to the
 /// box's hardware decoder and onto the screen (no copying frames around), which keeps

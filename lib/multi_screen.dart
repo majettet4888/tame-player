@@ -20,7 +20,8 @@ class _Pane {
   final Player player;
   final VideoController vc;
   final List<StreamSubscription> subs = [];
-  bool paused = false, picture = false;
+  bool paused = false, picture = false, stuck = false;
+  late final Future<void> ready;
   int tries = 0, stops = 0;
   DateTime since = DateTime.now();
   String? problem;
@@ -126,6 +127,8 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     p.subs.add(p.player.stream.completed.listen((d) {
       if (d) _again(p);
     }));
+    final (w0, h0) = sizeFrom(app.opt('vsize', ''));
+    p.ready = readyPicture(p.player, p.vc, w: w0, h: h0);
     _set(p).then((_) => _open(p));
     return p;
   }
@@ -161,7 +164,17 @@ class _MultiScreenState extends State<MultiScreen> with WidgetsBindingObserver {
     if (c == null || !panes.contains(p) && panes.isNotEmpty && !mounted) return;
     p.since = DateTime.now();
     final hls = (app.opt('fmt', 'auto') == 'hls') != p.tries.isOdd;
-    p.player.open(Media(c.liveUrl(p.ch.id, ext: hls ? 'm3u8' : 'ts')));
+    final url = c.liveUrl(p.ch.id, ext: hls ? 'm3u8' : 'ts');
+    p.ready.then((_) => p.player.open(Media(url)).timeout(const Duration(seconds: 7))).catchError((Object e) {
+      // the video engine got stuck: put a new one in the same spot
+      if (e is! TimeoutException || !mounted) return;
+      final i = panes.indexOf(p);
+      if (i < 0 || p.stuck) return;
+      debugPrint('tame: started a new player (multi)');
+      setState(() => panes[i] = _make(p.ch)..stuck = true);
+      _drop(p);
+      _sound();
+    });
   }
 
   void _again(_Pane p) {

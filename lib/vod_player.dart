@@ -79,7 +79,34 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
       ..start();
     _openedAt = 0;
     it.started?.call();
-    if (mounted) await player.open(Media(it.url));
+    if (!mounted) return;
+    final p = player;
+    try {
+      await _picReady;
+      if (mounted && identical(p, player)) await p.open(Media(it.url)).timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      // the video engine got stuck: start over once with a new one
+      if (!mounted || !identical(p, player) || _stuck) return;
+      _stuck = true;
+      debugPrint('tame: started a new player (movie)');
+      _fresh();
+    } catch (_) {}
+  }
+
+  bool _stuck = false;
+  Future<void> _picReady = Future.value();
+
+  void _fresh() {
+    final old = player;
+    for (final x in _subs) {
+      x.cancel();
+    }
+    _subs.clear();
+    _seeked = false;
+    setState(_make);
+    old.stop();
+    Future.delayed(const Duration(milliseconds: 1500), old.dispose);
+    _start();
   }
 
   final Stopwatch _clock = Stopwatch();
@@ -171,6 +198,8 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
   void _make() {
     player = Player(configuration: const PlayerConfiguration(bufferSize: 64 * 1024 * 1024));
     vc = VideoController(player, configuration: videoConfig(compat: _compat));
+    final (w0, h0) = sizeFrom(widget.app.opt('vodsize', '1920x1080'));
+    _picReady = readyPicture(player, vc, w: w0, h: h0);
     _subs.add(player.stream.position.listen((p) {
       if (!mounted) return;
       final to = _target;
@@ -195,6 +224,10 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
     _subs.add(player.stream.width.listen((w) {
       if ((w ?? 0) <= 0 || !_clock.isRunning) return;
       _clock.stop();
+      Future.delayed(const Duration(seconds: 2), () {
+        final s = '${player.state.width}x${player.state.height}';
+        if (mounted && (player.state.height ?? 0) > 0) widget.app.setOpt('vodsize', s);
+      });
       String s(int ms) => (ms / 1000).toStringAsFixed(1);
       widget.app.setOpt('vodtime', '${s(_clock.elapsedMilliseconds)} s, ${s(_openedAt)} s of it waiting on your provider');
     }));
@@ -225,16 +258,7 @@ class _VodPlayerState extends State<VodPlayer> with WidgetsBindingObserver {
       return;
     }
     _compat = true;
-    final old = player;
-    for (final x in _subs) {
-      x.cancel();
-    }
-    _subs.clear();
-    _seeked = false;
-    setState(_make);
-    old.stop();
-    Future.delayed(const Duration(milliseconds: 1500), old.dispose);
-    _start();
+    _fresh();
   }
 
   @override
