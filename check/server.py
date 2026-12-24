@@ -17,7 +17,7 @@ CH=[(100,'Greensboro NC CBS 2','1','2',1),(101,'Channel Four HD','1','4',0),(102
 def epg(i):
     if i in (104,1403,3000,3001): return []
     if 713<=i<=716: return [(h-3600*4,h+3600*3,'No Game Today','Next Game: NHL Hockey on 2026-12-27 at 08:00PM EST'),(h+3600*3,h+3600*7,'No Game Today','Next Game: NHL Hockey on 2026-12-27 at 08:00PM EST')]
-    names=[('Morning News','Local headlines, weather and traffic, plus a look at what is happening this weekend around the Triad and the big game everybody is talking about tonight.'),('The Price of Cake','A baker races the clock.'),('Champs 2022','High school track and field from the National Stadium, with the sprint finals and relays. Highlights and interviews all afternoon.'),('Family Table',''),('Late Movie: Harbor Lights','A ferry captain comes home.')]
+    names=[('Morning News ᴺᵉʷ','Local headlines, weather and traffic, plus a look at what is happening this weekend around the Triad and the big game everybody is talking about tonight.'),('The Price of Cake','A baker races the clock.'),('Champs 2022','High school track and field from the National Stadium, with the sprint finals and relays. Highlights and interviews all afternoon.'),('Family Table',''),('Late Movie: Harbor Lights','A ferry captain comes home.')]
     o=[];t=h-3600*6
     k=i%5
     while t<h+3600*30:

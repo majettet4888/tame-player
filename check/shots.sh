@@ -28,8 +28,8 @@ k Right; shot 09-info 1.5
 k Left; shot 10-shelf 2; k Down; shot 12-shelf-fav 2; k Down; shot 13-shelf-group 2; k Right; k Return; shot 15-picked 2; k Escape; shot 18-guide 1
 # settings
 hold Right; k Return; sleep .4; shot 20-settings; k Down; k Return; shot 20b-pick; k Escape; k Down; k Return; shot 21-fav-groups; n 1 Down; k Return; shot 22-many; k Down Down Return; shot 23-many-on .5; k Escape Escape; k Down; k Return; shot 24-order; k Down; k Return; k Down Down; k Return; shot 24b-order .5; k Escape
-n 6 Up; shot 24c-end; k Return; shot 24d-advanced; n 5 Down; shot 24e-adv2; k Escape; n 6 Up; shot 24f; k Return; shot 24g-backup 1; k Down; k Return; shot 24h-restore 1; k Escape; k Escape; sleep .5; shot 24i-menu; k Down Down; k Return; shot 25-remote; k Left; shot 26-left 1; k Escape; k Up; k Return; shot 26b-search 1; k Escape; shot 26c-back 1; k Escape
-menu; shot 27-menu; k Return; sleep 1; menu; k Up; k Return; sleep 1; hold Return; shot 28-fav-bar; k Escape; shot 28b-favs
+n 4 Up; shot 24c-end; k Return; shot 24d-advanced; n 5 Down; shot 24e-adv2; k Escape; n 5 Up; shot 24f; k Return; shot 24g-backup 1; k Down; k Return; shot 24h-restore 1; k Escape; k Escape; sleep .5; shot 24i-menu; k Down Down; k Return; shot 25-remote; k Left; shot 26-left 1; k Escape; k Up; k Return; shot 26b-search 1; k Escape; shot 26c-back 1; k Escape
+menu; shot 27-menu; k Down; k Return; sleep 1; hold Return; shot 28-fav-bar; k Escape; shot 28b-favs
 hold Return; shot 29-options; k BackSpace; sleep .5
 # multiview
 n 40 Page_Up; k Return; sleep 2; hold Return; k Left Left; shot 60-bar 1; n 7 Left; for x in 1 2 3 4 5 6 7 8; do :; done; k BackSpace; sleep .5
