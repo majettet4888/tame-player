@@ -19,6 +19,23 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    companion object { @Volatile var inFront = false }
+
+    override fun onResume() {
+        super.onResume()
+        inFront = true
+    }
+
+    override fun onPause() {
+        inFront = false
+        super.onPause()
+    }
+
+    private fun backOn(): Boolean {
+        val on = android.provider.Settings.Secure.getString(contentResolver, "enabled_accessibility_services") ?: ""
+        return on.split(":").any { it.startsWith("$packageName/") }
+    }
+
     private val listenCode = 7301
     private val micCode = 7302
     private var heard: MethodChannel.Result? = null
@@ -35,6 +52,8 @@ class MainActivity : FlutterActivity() {
                 "open" -> result.success(openApp(call.arguments as String))
                 "store" -> result.success(openStore(call.arguments as String))
                 "maker" -> result.success(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
+                "backOn" -> result.success(backOn())
+                "backSettings" -> result.success(start(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                 "cacheDir" -> result.success(cacheDir.path)
                 "mayInstall" -> result.success(mayInstall())
                 "install" -> result.success(install(call.arguments as String))
