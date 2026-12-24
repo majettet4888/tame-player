@@ -7,7 +7,8 @@ def ff(*a): subprocess.run(['ffmpeg','-y','-loglevel','error',*a],check=True)
 if not os.path.exists(D+'/wide.ts'):
     ff('-f','lavfi','-i','testsrc2=s=1280x720:r=30','-f','lavfi','-i','sine=440','-f','lavfi','-i','sine=880','-map','0:v','-map','1:a','-map','2:a','-metadata:s:a:0','language=eng','-metadata:s:a:1','language=spa','-t','120','-c:v','libx264','-preset','ultrafast','-g','30','-pix_fmt','yuv420p','-c:a','aac',D+'/wide.ts')
     ff('-f','lavfi','-i','testsrc2=s=640x480:r=30','-f','lavfi','-i','sine=300','-t','120','-c:v','libx264','-preset','ultrafast','-g','30','-pix_fmt','yuv420p','-c:a','aac',D+'/square.ts')
-    ff('-i',D+'/wide.ts','-c','copy','-t','90',D+'/movie.mp4')
+    open(D+'/c.srt','w').write(''.join(f'{i+1}\n00:0{i*3//60}:{i*3%60:02d},000 --> 00:0{(i*3+2)//60}:{(i*3+2)%60:02d},900\nI told you the ferry leaves at nine.\nYou should have been there.\n\n' for i in range(66)))
+    ff('-stream_loop','1','-i',D+'/wide.ts','-i',D+'/c.srt','-map','0:v','-map','0:a:0','-map','1:s','-c:v','copy','-c:a','copy','-c:s','mov_text','-metadata:s:s:0','language=eng','-t','200','-movflags','+faststart',D+'/movie.mp4')
 now=int(time.time()); h=now-now%1800
 def e(s): return base64.b64encode(s.encode()).decode()
 CATS=[('1','US Entertainment'),('2','NHL Center Ice (Sports)'),('3','NFL Sunday Ticket / RedZone (Sports)'),('4','Christmas 24/7'),('5','Jamaican / Caribbean'),('6','Xite Music')]
@@ -33,7 +34,7 @@ for c,_ in enumerate(MC):
     for k in range([29,40,59,33][c%4]): n=c*60+k; M.append(dict(num=n,name=f'{title(n)} ({2026-(n%4)})',stream_id=9000+n,stream_icon=f'http://127.0.0.1:8099/p/{n}.jpg',rating=str(5+n%5),added=str(now-n*7000),category_id=str(100+c),container_extension='mp4'))
 G=['Drama','Comedy','Action, Adventure','Crime, Drama','Reality','Documentary','Family']
 for c,_ in enumerate(SC):
-    for k in range([59,12,7,20][c%4]): n=c*60+k; S.append(dict(num=n,name=f'{title(n+5)} ({2026-(n%5)})',series_id=n+1,cover=f'http://127.0.0.1:8099/p/{n+5}.jpg',plot=PL,genre=G[n%7],releaseDate=f'{2026-(n%5)}-03-01',last_modified=str(now-n*9000),rating='7.6',backdrop_path=[f'http://127.0.0.1:8099/b/{n}.jpg'],category_id=str(200+c)))
+    for k in range([59,12,7,20][c%4]): n=c*60+k; S.append(dict(num=n,name=f'{title(n+5)} ({2026-(n%5)})',series_id=n+1,cover=f'http://127.0.0.1:8099/p/{n+5}.jpg',plot=PL,genre=G[n%7],cast='Dana Whitlock, Marcus Reed' if n%9==0 else '',releaseDate=f'{2026-(n%5)}-03-01',last_modified=str(now-n*9000),rating='7.6',backdrop_path=[f'http://127.0.0.1:8099/b/{n}.jpg'],category_id=str(200+c)))
 LOG=open('/tmp/shots/server.log','a')
 class H(BaseHTTPRequestHandler):
     protocol_version='HTTP/1.1'

@@ -23,7 +23,7 @@ k Right Right Right; shot 04-taps-right
 k Escape; k Escape; shot 05-toast .4; k Escape; shot 06-exit 1; k Escape
 # flipping fast in full screen: 60 presses, then one at a time
 k Return; sleep 1; for x in $(seq 60); do xdotool key Down; sleep .06; done; shot 07-flip 3; for x in $(seq 14); do xdotool key Up; sleep .5; done; shot 08-flip2 3; pgrep tame_player >> /tmp/shots/alive.log || echo DEAD-after-flip >> /tmp/shots/alive.log
-k Right; sleep 2; k Return; shot 09-info 1
+k Right; shot 09-info 1.5
 k Left; shot 10-shelf 2; k Down; shot 12-shelf-fav 2; k Down; shot 13-shelf-group 2; k Right; k Return; shot 15-picked 2; k Escape; shot 18-guide 1
 # settings
 hold Right; k Return; sleep .4; shot 20-settings; k Down; k Return; shot 20b-pick; k Escape; k Down; k Return; shot 21-fav-groups; n 1 Down; k Return; shot 22-many; k Down Down Return; shot 23-many-on .5; k Escape Escape; k Down; k Return; shot 24-order; k Down; k Return; k Down Down; k Return; shot 24b-order .5; k Escape
@@ -31,9 +31,9 @@ n 6 Up; shot 24c-end; k Return; shot 24d-advanced; n 5 Down; shot 24e-adv2; k Es
 menu; shot 27-menu; k Return; sleep 1; menu; k Up; k Return; sleep 1; hold Return; shot 28-fav-bar; k Escape; shot 28b-favs
 hold Return; shot 29-options; k BackSpace; sleep .5
 # movies, shows, apps
-menu; n 3 Up; k Return; shot 30-movies 6; k Right Right; shot 31-movies-right 2; k Up; k Left; k Return; shot 33-drop 1; k Escape; k Right; k Return; sleep .5; xdotool type --delay 90 harbor; shot 34-search 2; k Down; shot 35-results 1; k Return; shot 36-detail 3; k Return; sleep 5; k Up; shot 37-movie 1; k space; shot 38-movie-paused 1; k Escape
+menu; n 3 Up; k Return; shot 30-movies 6; k Right Right; shot 31-movies-right 2; k Up; k Left; k Return; shot 33-drop 1; k Escape; k Right; k Return; sleep .5; xdotool type --delay 90 harbor; shot 34-search 2; k Down; shot 35-results 1; k Return; shot 36-detail 3; k Return; sleep 5; k Down; shot 37-movie 1.5; n 5 Right; shot 38-skip .3; sleep 3; k Escape
 pkill tame_player; sleep 1; $APP >> /tmp/shots/app-$S.log 2>&1 & 
-sleep 14; place 1; menu; n 2 Up; k Return; shot 40-shows 6; k Return; shot 41-show 3; k Down; k Down; shot 42-episodes 1; k Return; sleep 5; k Up; shot 43-episode 1; k Escape; sleep 1; k Escape; k Escape; k Escape; k Escape; sleep 1
+sleep 14; place 1; menu; n 2 Up; k Return; shot 40-shows 6; k Return; shot 41-show 3; k Down; k Down; shot 42-episodes 1; k Return; sleep 5; n 17 Right; shot 43-episode 5; shot 44-next 7; shot 45-after 9; k Escape; sleep 1; k Escape; k Escape; k Escape; k Escape; sleep 1
 pkill tame_player; sleep 1; $APP >> /tmp/shots/app-$S.log 2>&1 &
 sleep 14; place 1; menu; k Up; k Return; shot 50-apps 2; k Right; shot 51-apps2 1
 grep -n -i -A8 "exception\|RenderFlex\|overflowed" /tmp/shots/app-$S.log | head -80 > /tmp/shots/errors.log
