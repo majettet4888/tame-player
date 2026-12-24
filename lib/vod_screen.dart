@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'search_match.dart';
 import 'state.dart';
 import 'tame_premium_look.dart';
 import 'theme.dart';
@@ -50,7 +51,7 @@ class _VodScreenState extends State<VodScreen> with WidgetsBindingObserver {
   XtreamClient? get client => app.client;
 
   final FocusNode _focus = FocusNode();
-  final ScrollController _menuScroll = ScrollController();
+  final Follow _menuScroll = Follow();
   final TextEditingController _searchCtl = TextEditingController();
   late final FocusNode _searchFocus = FocusNode(onKeyEvent: _onSearchKey);
   double sw = 1280, sh = 720;
@@ -340,14 +341,7 @@ class _VodScreenState extends State<VodScreen> with WidgetsBindingObserver {
 
   static const double _menuRow = 45;
 
-  void _scrollMenu() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_menuScroll.hasClients) return;
-      final p = _menuScroll.position;
-      final t = (menuIdx * _menuRow + _menuRow / 2 - p.viewportDimension / 2).clamp(0.0, p.maxScrollExtent).toDouble();
-      _menuScroll.animateTo(t, duration: const Duration(milliseconds: 120), curve: Curves.easeOut);
-    });
-  }
+  void _scrollMenu() => _menuScroll.to(menuIdx, _menuRow);
 
   // ---------------------------------------------------------------- rows
 
@@ -601,27 +595,21 @@ class _VodScreenState extends State<VodScreen> with WidgetsBindingObserver {
   void _find(String q) {
     final t = _plain(q);
     final words = t.split(' ').where((w) => w.isNotEmpty).toList();
+    final some = words.where((w) => w.length > 1).toList(); // single letters are in nearly every name
+    final key = SearchKey(q);
     final out = <(int, VodItem)>[];
-    if (t.length >= 2) {
+    if (!key.tooShort && words.isNotEmpty) {
       final seen = <int>{};
       final all = app.vodAll[series] ?? [for (final e in app.vodLists.entries) if (e.key.startsWith('$series:')) ...e.value];
       for (final v in all) {
-        final n = _plain(v.title);
-        final s = n == t
-            ? 0
-            : n.startsWith('$t ')
-                ? 1
-                : n.startsWith(t)
-                    ? 2
-                    : ' $n'.contains(' $t')
-                        ? 3
-                        : n.contains(t)
-                            ? 4
-                            : words.every(n.contains)
-                                ? 5
-                                : v.cast.isNotEmpty && words.every(_plain(v.cast).contains)
-                                    ? 6
-                                    : -1;
+        final hit = key.fits(v.title);
+        final s = hit >= 0
+            ? hit
+            : some.length > 1 && some.every(_plain(v.title).contains)
+                ? 5
+                : v.cast.isNotEmpty && some.isNotEmpty && some.every(_plain(v.cast).contains)
+                    ? 6
+                    : -1;
         if (s >= 0 && seen.add(v.id)) out.add((s, v));
       }
       // equally good: the newest first
@@ -1279,7 +1267,7 @@ class _VodScreenState extends State<VodScreen> with WidgetsBindingObserver {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: ListView.builder(
-            controller: _menuScroll,
+            controller: _menuScroll.list,
             itemCount: l.length,
             itemExtent: _menuRow,
             itemBuilder: (context, i) {
