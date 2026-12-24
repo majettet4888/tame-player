@@ -34,6 +34,8 @@ class MainActivity : FlutterActivity() {
                 "picture" -> background(result) { picture(call.arguments as String) }
                 "open" -> result.success(openApp(call.arguments as String))
                 "store" -> result.success(openStore(call.arguments as String))
+                "maker" -> result.success(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL)
+                "lastCrash" -> background(result) { lastCrash() }
                 "canListen" -> result.success(listenIntent("").resolveActivity(packageManager) != null || SpeechRecognizer.isRecognitionAvailable(this))
                 "listen" -> listen(call.arguments as? String ?: "", result)
                 else -> result.notImplemented()
@@ -46,6 +48,25 @@ class MainActivity : FlutterActivity() {
             val r = try { job() } catch (e: Exception) { null }
             runOnUiThread { result.success(r) }
         }
+    }
+
+    /** The last time the app closed by itself, and what Android says about it. */
+    private fun lastCrash(): String? {
+        if (android.os.Build.VERSION.SDK_INT < 30) return null
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val bad = mapOf(
+            android.app.ApplicationExitInfo.REASON_CRASH to "app error",
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE to "video error",
+            android.app.ApplicationExitInfo.REASON_ANR to "froze",
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY to "box ran out of memory",
+            android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE to "used too much power",
+        )
+        // running out of memory while it's in the background is normal, so only what happened on screen counts
+        val e = am.getHistoricalProcessExitReasons(packageName, 0, 12).firstOrNull {
+            bad.containsKey(it.reason) && it.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE
+        } ?: return null
+        val t = java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US).format(java.util.Date(e.timestamp))
+        return t + ": " + bad[e.reason] + (if (e.status != 0) " " + e.status else "")
     }
 
     // ---- other apps

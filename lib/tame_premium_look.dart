@@ -460,17 +460,17 @@ class GlassTile extends StatelessWidget {
                   ),
                   if (times != null)
                     Padding(
-                      padding: const EdgeInsets.only(top: 5),
+                      padding: const EdgeInsets.only(top: 4),
                       child: Text(
                         times!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Inter',
-                          fontSize: 10.5 * textScale,
-                          color: focused
-                              ? look.selectedSub
-                              : look.time,
+                          fontSize: 11.4 * textScale,
+                          fontWeight: FontWeight.w500,
+                          // clean white on every color theme, dark on the white box you're on
+                          color: focused ? const Color(0xFF33373E) : const Color(0xF2FFFFFF),
                         ),
                       ),
                     ),

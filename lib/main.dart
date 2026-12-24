@@ -96,7 +96,10 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
       await Future.delayed(const Duration(milliseconds: 150));
     }
     if (!mounted) return;
-    await c.animateTo(1);
+    await c.animateTo(0.92); // the logo leaves
+    await Future.delayed(const Duration(milliseconds: 160)); // an empty silver screen, even on a slow box
+    if (!mounted) return;
+    await c.animateTo(1); // and only then the guide shows
     introDone.value = true;
     if (mounted) setState(() => done = true);
     lights.stop();
@@ -165,7 +168,7 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
               final sweep2 = _c01((t - 0.5) / 0.16);
               final beat = math.sin(math.pi * Curves.easeInOut.transform(_c01((t - 0.7) / 0.14)));
               final gone = Curves.easeInOut.transform(_c01((t - 0.86) / 0.06));
-              final out = Curves.easeInOut.transform(_c01((t - 0.92) / 0.08));
+              final out = Curves.easeInOut.transform(_c01((t - 0.925) / 0.075));
               final scale = 0.82 + 0.18 * pop + 0.07 * beat;
               final s = sweep2 > 0 ? sweep2 : sweep;
               Widget sheen(Widget child) => ShaderMask(
@@ -214,8 +217,8 @@ class _IntroGateState extends State<IntroGate> with TickerProviderStateMixin {
                           ),
                         ),
                         // soft white light behind the logo
-                        _glow(Colors.white, r * 1.1, Offset(cx + r * 0.05 * math.cos(l), cy - 20), strength * 0.9 * pop),
-                        Center(
+                        if (gone < 1) _glow(Colors.white, r * 1.1, Offset(cx + r * 0.05 * math.cos(l), cy - 20), strength * 0.9 * pop),
+                        if (gone < 1) Center(
                           // the logo and name fill most of the screen, whatever its size
                           child: SizedBox(
                             height: box.maxHeight * .82,
