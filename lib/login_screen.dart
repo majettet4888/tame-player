@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'state.dart';
 import 'theme.dart';
+import 'widgets.dart';
 import 'xtream.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -25,8 +27,8 @@ class _LoginScreenState extends State<LoginScreen> {
   final _alt = TextEditingController();
   final _user = TextEditingController();
   final _pass = TextEditingController();
+  final _serverNode = FocusNode(), _userNode = FocusNode();
   bool _busy = false;
-  String? _err;
   bool _showPass = false;
 
   // what's being typed, shown big at the top so the TV keyboard can't hide it
@@ -70,19 +72,20 @@ class _LoginScreenState extends State<LoginScreen> {
     _alt.dispose();
     _user.dispose();
     _pass.dispose();
+    _serverNode.dispose();
+    _userNode.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     var server = _server.text.trim();
     final user = _user.text.trim();
-    final pass = _pass.text;
-    if (server.isEmpty || user.isEmpty || pass.isEmpty) {
-      setState(() => _err = 'Fill in the server, username and password.');
-      return;
-    }
+    final pass = _pass.text.trim(); // TV keyboards like to add a space at the end
+    if (server.isEmpty) return _why(const SignInProblem('The server address is empty', 'Your provider gives you this. It looks like http://provider.com:8080', 'server'));
+    if (user.isEmpty || pass.isEmpty) return _why(SignInProblem('The ${user.isEmpty ? 'username' : 'password'} is empty', 'Your provider gives you this with your login.', 'user'));
     String tidy(String v) {
-      var s = v.trim();
+      var s = v.replaceAll(RegExp(r'\s'), '').replaceFirst(RegExp(r'/(player_api|get|xmltv)\.php.*$', caseSensitive: false), '');
       if (s.isEmpty) return s;
       if (!RegExp(r'^https?://', caseSensitive: false).hasMatch(s)) s = 'http://$s';
       while (s.endsWith('/')) {
@@ -93,21 +96,51 @@ class _LoginScreenState extends State<LoginScreen> {
 
     server = tidy(server);
     final name = _name.text.trim().isEmpty ? 'Subscription ${widget.app.accounts.length + 1}' : _name.text.trim();
-    setState(() {
-      _busy = true;
-      _err = null;
-    });
+    setState(() => _busy = true);
     final acct = Account(name: name, server: server, user: user, pass: pass, alt: tidy(_alt.text));
     final err = _editing ? await widget.app.updateAccount(widget.editIndex!, acct) : await widget.app.addAccount(acct);
     if (!mounted) return;
     if (err != null) {
-      setState(() {
-        _busy = false;
-        _err = err;
-      });
-      return;
+      setState(() => _busy = false);
+      return _why(err);
     }
     if (widget.addMode || _editing) Navigator.of(context).pop();
+  }
+
+  /// A box in the middle of the screen says why, and OK goes to the place to fix.
+  Future<void> _why(SignInProblem p) async {
+    await showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xCC000000),
+      builder: (context) => Center(
+        child: Material(
+          color: Colors.transparent,
+          child: Container(
+            width: 480,
+            padding: const EdgeInsets.fromLTRB(32, 28, 32, 28),
+            decoration: charcoalBox(radius: 22, line: const Color(0x73FFFFFF)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(p.title, textAlign: TextAlign.center, style: ts(24, w: FontWeight.w800, c: Colors.white, h: 1.2)),
+              const SizedBox(height: 12),
+              Text(p.text, textAlign: TextAlign.center, style: ts(17, c: const Color(0xF2FFFFFF), h: 1.4)),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: 180,
+                child: FilledButton(
+                  autofocus: true,
+                  style: _btn(Colors.white, const Color(0xFF16171A)),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('OK'),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (p.field == 'server') _serverNode.requestFocus();
+    if (p.field == 'user') _userNode.requestFocus();
   }
 
   InputDecoration _dec(String hint) => InputDecoration(
@@ -115,7 +148,8 @@ class _LoginScreenState extends State<LoginScreen> {
         hintStyle: ts(16, c: const Color(0xFF8FA3B8)),
         filled: true,
         fillColor: const Color(0xFF20395A),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        isDense: true,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: Color(0xFF3A5C85), width: 2),
@@ -127,13 +161,14 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
   Widget _field(String label, TextEditingController c,
-      {String hint = '', bool obscure = false, bool autofocus = false, TextInputAction action = TextInputAction.next, VoidCallback? onDone}) {
+      {String hint = '', bool obscure = false, bool autofocus = false, TextInputAction action = TextInputAction.next, VoidCallback? onDone, FocusNode? node}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, style: ts(13, c: const Color(0xFFB8C8D8))),
-        const SizedBox(height: 6),
+        Text(label, style: ts(15, w: FontWeight.w600, c: Colors.white)),
+        const SizedBox(height: 4),
         _RemoteField(
+          node: node,
           controller: c,
           obscure: obscure && !_showPass,
           onTyping: (on) => _onTyping(label, c, obscure, on),
@@ -159,9 +194,14 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 880;
+    // side by side on a TV, so everything fits without scrolling
+    Widget two(Widget a, Widget b) => wide
+        ? Row(crossAxisAlignment: CrossAxisAlignment.center, children: [Expanded(child: a), const SizedBox(width: 16), Expanded(child: b)])
+        : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, b]);
     final form = Container(
-      width: 420,
-      padding: const EdgeInsets.all(26),
+      width: wide ? 580 : 420,
+      padding: const EdgeInsets.fromLTRB(26, 18, 26, 16),
       decoration: BoxDecoration(
         color: const Color(0xD91D3758),
         borderRadius: BorderRadius.circular(16),
@@ -176,20 +216,22 @@ class _LoginScreenState extends State<LoginScreen> {
             Text('Your favorites, hidden channels, reminders and settings all stay.',
                 style: ts(13.5, c: const Color(0xFFB8C8D8), h: 1.35)),
           ],
-          const SizedBox(height: 16),
-          _field('Web address', _server, hint: 'http://provider.com:8080', autofocus: true),
+          const SizedBox(height: 12),
+          _field('Server address', _server, hint: 'e.g. http://provider.com:8080', autofocus: true, node: _serverNode),
           _field('Second address (optional)', _alt, hint: 'Used if the first one stops working'),
-          _field('Username', _user),
-          _field('Password', _pass, obscure: true, action: TextInputAction.next),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+          two(
+            _field('Username', _user, hint: 'From your provider\'s email', node: _userNode),
+            _field('Password', _pass, hint: 'Capital letters matter', obscure: true, action: TextInputAction.next),
+          ),
+          two(
+            _field('Name (optional)', _name, hint: 'e.g. Main 4-screen', action: TextInputAction.done, onDone: _submit),
+            Align(
+              alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 style: ButtonStyle(
-                  foregroundColor: const WidgetStatePropertyAll(Color(0xFFE7EDF4)),
+                  foregroundColor: const WidgetStatePropertyAll(Colors.white),
                   side: WidgetStateProperty.resolveWith(
-                    (st) => st.contains(WidgetState.focused) ? const BorderSide(color: TP.orange, width: 2) : BorderSide.none,
+                    (st) => st.contains(WidgetState.focused) ? const BorderSide(color: Colors.white, width: 2) : BorderSide.none,
                   ),
                   textStyle: WidgetStatePropertyAll(ts(15, w: FontWeight.w600)),
                 ),
@@ -199,7 +241,6 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-          _field('Name (optional)', _name, hint: 'e.g. Main 4-screen', action: TextInputAction.done, onDone: _submit),
           const SizedBox(height: 4),
           Row(children: [
             if (widget.addMode || _editing) ...[
@@ -215,17 +256,11 @@ class _LoginScreenState extends State<LoginScreen> {
             Expanded(
               child: FilledButton(
                 style: _btn(TP.orange, const Color(0xFF111111)),
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xFF111111)))
-                    : Text(_editing ? 'Save' : (widget.addMode ? 'Add' : 'Sign in')),
+                onPressed: _submit, // stays on while it works, so the highlight doesn't jump away
+                child: Text(_busy ? 'Signing in…' : _editing ? 'Save' : (widget.addMode ? 'Add' : 'Sign in')),
               ),
             ),
           ]),
-          if (_err != null) ...[
-            const SizedBox(height: 12),
-            Text(_err!, style: ts(14, c: const Color(0xFFF3B064), h: 1.4)),
-          ],
           const SizedBox(height: 10),
           Text('Your login is saved only on this device.', style: ts(12.5, c: const Color(0xFF9FB2C7))),
         ]),
@@ -233,11 +268,11 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     final brand = Column(mainAxisSize: MainAxisSize.min, children: [
-      Image.asset('assets/logo.png', width: 170),
+      Image.asset('assets/logo.png', width: wide ? 140 : 170),
       const SizedBox(height: 8),
-      const BrandName(size: 40),
+      BrandName(size: wide ? 34 : 40),
       const SizedBox(height: 4),
-      Text('Live TV · Full TV Guide · Xtream Codes', style: ts(15, c: TP.dim2)),
+      Text('Live TV · Full TV Guide', style: ts(15, c: TP.dim2)),
     ]);
 
     return Scaffold(
@@ -248,11 +283,11 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Stack(children: [
             Center(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
+                padding: EdgeInsets.symmetric(horizontal: 24, vertical: wide ? 10 : 24),
                 child: Wrap(
                   alignment: WrapAlignment.center,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 56,
+                  spacing: wide ? 40 : 56,
                   runSpacing: 28,
                   children: [brand, form],
                 ),
@@ -280,7 +315,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text(_typingLabel ?? '', style: ts(15, w: FontWeight.w700, c: TP.orangeLight)),
                           const SizedBox(height: 4),
-                          Text(shown.isEmpty ? ' ' : shown, style: ts(30, w: FontWeight.w700, c: Colors.white)),
+                          _TypedLine(text: shown, at: v.selection.isValid ? v.selection.extentOffset : shown.length),
                         ]);
                       },
                     ),
@@ -295,6 +330,73 @@ class _LoginScreenState extends State<LoginScreen> {
 }
 
 
+/// What you typed, big, with a blinking cursor at the spot where the next letter goes.
+class _TypedLine extends StatefulWidget {
+  final String text;
+  final int at;
+  const _TypedLine({required this.text, required this.at});
+  @override
+  State<_TypedLine> createState() => _TypedLineState();
+}
+
+class _TypedLineState extends State<_TypedLine> {
+  final GlobalKey _cursor = GlobalKey();
+  bool _on = true;
+  late Timer _blink;
+
+  void _start() => _blink = Timer.periodic(const Duration(milliseconds: 530), (_) => setState(() => _on = !_on));
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(_TypedLine old) {
+    super.didUpdateWidget(old);
+    if (old.at == widget.at && old.text == widget.text) return;
+    // always lit right after it moves
+    _on = true;
+    _blink.cancel();
+    _start();
+    _show();
+  }
+
+  /// Long text slides so the cursor stays in view.
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final c = _cursor.currentContext;
+        if (c != null) Scrollable.ensureVisible(c, alignment: .5);
+      });
+
+  @override
+  void dispose() {
+    _blink.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final i = widget.at.clamp(0, widget.text.length);
+    final st = ts(30, w: FontWeight.w700, c: Colors.white);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(widget.text.substring(0, i), style: st, softWrap: false),
+        Container(
+          key: _cursor,
+          width: 4,
+          height: 38,
+          margin: const EdgeInsets.symmetric(horizontal: 1),
+          decoration: BoxDecoration(color: _on ? const Color(0xFFFF8A3D) : Colors.transparent, borderRadius: BorderRadius.circular(2)),
+        ),
+        Text(widget.text.substring(i), style: st, softWrap: false),
+      ]),
+    );
+  }
+}
+
 /// A text box that works with a TV remote:
 /// arrows move between boxes, OK opens the keyboard, the keyboard's ✓ moves to the next box.
 /// It doesn't open the keyboard just because it got the focus.
@@ -305,7 +407,9 @@ class _RemoteField extends StatefulWidget {
   final InputDecoration decoration;
   final VoidCallback? onDone;
   final void Function(bool typing)? onTyping;
+  final FocusNode? node;
   const _RemoteField({
+    this.node,
     this.onTyping,
     required this.controller,
     required this.obscure,
@@ -321,21 +425,25 @@ class _RemoteField extends StatefulWidget {
 
 class _RemoteFieldState extends State<_RemoteField> {
   static final bool _tv = Platform.isAndroid;
-  late final FocusNode _node = FocusNode(onKeyEvent: _onKey);
+  late final FocusNode _node = (widget.node ?? FocusNode())..onKeyEvent = _onKey;
   bool _typing = !_tv;
 
   @override
   void initState() {
     super.initState();
-    _node.addListener(() {
-      if (!_node.hasFocus) widget.onTyping?.call(false);
-      if (!_node.hasFocus && _tv && _typing) setState(() => _typing = false);
-    });
+    _node.addListener(_moved);
+  }
+
+  void _moved() {
+    if (_node.hasFocus) return;
+    widget.onTyping?.call(false);
+    if (_tv && _typing) setState(() => _typing = false);
   }
 
   @override
   void dispose() {
-    _node.dispose();
+    _node.removeListener(_moved);
+    if (widget.node == null) _node.dispose();
     super.dispose();
   }
 

@@ -20,7 +20,57 @@ String friendlyError(Object e) {
     return 'Couldn\'t reach the server. Check the server address (including the :port) and that you\'re online.';
   }
   if (e is FormatException) return 'That server didn\'t answer like an Xtream Codes server. Check the address.';
-  return 'Something went wrong: $e';
+  // never the error's own words: they can hold the address with the login in it
+  return 'Something went wrong (${e.runtimeType}).';
+}
+
+/// Why signing in didn't work, in plain words, and which box to look at.
+class SignInProblem {
+  final String title, text;
+  final String field; // server | user | none
+  const SignInProblem(this.title, this.text, this.field);
+
+  static const _checkAddress = 'Check the spelling. Many addresses also need a colon and a number at the end, like :8080.';
+
+  static Future<SignInProblem> from(Object e) async {
+    if (e is SignInProblem) return e;
+    if (e is XtreamException) {
+      final c = e.code;
+      if (c == 0) {
+        return const SignInProblem('The username or password is wrong', 'Your provider answered, but it didn\'t accept this login. Capital letters matter. Use Show password to check it.', 'user');
+      }
+      if (c == 401 || c == 403) {
+        return SignInProblem('Your provider turned this login down', 'The username or password may be wrong, or your provider is blocking this box. ($c)', 'user');
+      }
+      if (c == 404) return SignInProblem('That server address isn\'t right', 'Something answered, but it isn\'t your TV service. $_checkAddress ($c)', 'server');
+      return SignInProblem('Your provider is having trouble', 'Your login may be fine. Try again in a little while. ($c)', 'none');
+    }
+    if (e is FormatException) {
+      return const SignInProblem('That server address isn\'t right', 'Something answered, but it isn\'t your TV service. $_checkAddress', 'server');
+    }
+    final said = '$e';
+    final noName = said.contains('host lookup');
+    if (e is TimeoutException || e is SocketException || e is http.ClientException || e is HandshakeException) {
+      if (!await _online()) {
+        return const SignInProblem('This box isn\'t connected to the internet', 'Check the Wi-Fi on this box, then try again.', 'none');
+      }
+      if (noName) return const SignInProblem('Tamé can\'t find that server address', _checkAddress, 'server');
+      if (e is HandshakeException || said.contains('CERTIFICATE') || said.contains('HandshakeException')) {
+        return const SignInProblem('The secure connection didn\'t work', 'Try the server address with http:// at the front instead of https://.', 'server');
+      }
+      return const SignInProblem('Your provider isn\'t answering', 'Your login may be fine. Try again in a little while. If it keeps happening, check the server address. Many need a colon and a number at the end, like :8080.', 'server');
+    }
+    return SignInProblem('Something went wrong', 'Take a picture of this and send it. (${e.runtimeType})', 'none');
+  }
+
+  static Future<bool> _online() async {
+    for (final h in const ['google.com', 'cloudflare.com']) {
+      try {
+        if ((await InternetAddress.lookup(h).timeout(const Duration(seconds: 5))).isNotEmpty) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
 }
 
 /// Everything the app knows: subscriptions, channels, guide, favorites and settings.
@@ -85,7 +135,43 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _saveAccounts() async {
-    await _secure.write(key: 'accounts', value: jsonEncode([for (final a in accounts) a.toJson()]));
+    final v = jsonEncode([for (final a in accounts) a.toJson()]);
+    try {
+      await _secure.write(key: 'accounts', value: v);
+    } catch (_) {
+      // the box's safe can't be opened (it was copied from another box): empty it and start a new one
+      try {
+        await _secure.deleteAll();
+        await _secure.write(key: 'accounts', value: v);
+      } catch (_) {
+        throw const SignInProblem('This box couldn\'t save your login', 'Restart the box, then try again.', 'none');
+      }
+    }
+  }
+
+  /// Tries a login. Gives back the account with the address that worked, or throws the reason.
+  Future<Account> _try(Account a) async {
+    Future<void> check(Account x) async {
+      final i = await XtreamClient(x).login();
+      if (i.status == 'expired') throw const SignInProblem('Your subscription has expired', 'Renew it with your provider, then sign in again.', 'none');
+      if (i.status == 'banned' || i.status == 'disabled') {
+        throw const SignInProblem('Your provider turned this subscription off', 'You\'ll need to ask them about it.', 'none');
+      }
+    }
+
+    try {
+      await check(a);
+      return a;
+    } catch (e) {
+      // the second address is enough to get you in
+      if (a.alt.isNotEmpty) {
+        try {
+          await check(a.swapped);
+          return a;
+        } catch (_) {}
+      }
+      throw await SignInProblem.from(e);
+    }
   }
 
   void resetRange() {
@@ -304,41 +390,34 @@ class AppState extends ChangeNotifier {
   }
 
   /// Tests a new subscription and adds it. Returns an error message, or null if it worked.
-  Future<String?> addAccount(Account a) async {
+  /// Null when it worked, otherwise why it didn't.
+  Future<SignInProblem?> addAccount(Account a) async {
+    final before = [...accounts];
     try {
-      await XtreamClient(a).login();
+      await _try(a);
+      accounts.removeWhere((x) => x.key == a.key);
+      accounts.add(a);
+      await _saveAccounts();
     } catch (e) {
-      // the second address is enough to get you in
-      if (a.alt.isEmpty) return friendlyError(e);
-      try {
-        await XtreamClient(a.swapped).login();
-      } catch (_) {
-        return friendlyError(e);
-      }
+      accounts = before;
+      return SignInProblem.from(e);
     }
-    accounts.removeWhere((x) => x.key == a.key);
-    accounts.add(a);
-    await _saveAccounts();
     await openAccount(accounts.length - 1);
     return null;
   }
 
   /// Changes the server/username/password of subscription [i], keeping all its settings.
-  Future<String?> updateAccount(int i, Account a) async {
-    if (i < 0 || i >= accounts.length) return 'That subscription is gone.';
+  Future<SignInProblem?> updateAccount(int i, Account a) async {
+    if (i < 0 || i >= accounts.length) return const SignInProblem('That subscription is gone', 'Add it again in Settings.', 'none');
+    final before = [...accounts];
     try {
-      await XtreamClient(a).login();
+      await _try(a);
+      accounts[i] = Account(id: accounts[i].id, name: a.name, server: a.server, user: a.user, pass: a.pass, alt: a.alt);
+      await _saveAccounts();
     } catch (e) {
-      // the second address is enough to get you in
-      if (a.alt.isEmpty) return friendlyError(e);
-      try {
-        await XtreamClient(a.swapped).login();
-      } catch (_) {
-        return friendlyError(e);
-      }
+      accounts = before;
+      return SignInProblem.from(e);
     }
-    accounts[i] = Account(id: accounts[i].id, name: a.name, server: a.server, user: a.user, pass: a.pass, alt: a.alt);
-    await _saveAccounts();
     await openAccount(i);
     return null;
   }

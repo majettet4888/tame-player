@@ -123,12 +123,14 @@ class Episode {
 class AccountInfo {
   final int maxConnections, activeConnections;
   final DateTime? expires;
-  const AccountInfo(this.maxConnections, this.activeConnections, this.expires);
+  final String status; // active, expired, banned, disabled…
+  const AccountInfo(this.maxConnections, this.activeConnections, this.expires, [this.status = '']);
 }
 
 class XtreamException implements Exception {
   final String message;
-  XtreamException(this.message);
+  final int code; // what the server answered, 0 = it answered fine but said no
+  XtreamException(this.message, [this.code = 0]);
   @override
   String toString() => message;
 }
@@ -169,7 +171,7 @@ class XtreamClient {
         .get(_uri(q), headers: const {'User-Agent': 'TamePlayer/0.1'})
         .timeout(Duration(seconds: seconds));
     if (r.statusCode != 200) {
-      throw XtreamException('The server answered with an error (${r.statusCode}).');
+      throw XtreamException('The server answered with an error (${r.statusCode}).', r.statusCode);
     }
     final bytes = r.bodyBytes;
     // big lists are read in the background, so the screen never freezes
@@ -188,6 +190,7 @@ class XtreamClient {
       _toInt(ui['max_connections']),
       _toInt(ui['active_cons']),
       exp > 0 ? DateTime.fromMillisecondsSinceEpoch(exp * 1000) : null,
+      '${ui['status'] ?? ''}'.toLowerCase(),
     );
   }
 
