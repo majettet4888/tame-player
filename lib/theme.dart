@@ -151,7 +151,7 @@ class BrandName extends StatelessWidget {
   const BrandName({super.key, this.size = 42});
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        GradientText(Text('Tame ', style: ts(size, w: FontWeight.w800, c: Colors.white)), tameBlue),
+        GradientText(Text('Tamé ', style: ts(size, w: FontWeight.w800, c: Colors.white)), tameBlue),
         Text('Player', style: ts(size, w: FontWeight.w800, c: TP.orange)),
       ]);
 }
