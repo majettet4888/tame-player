@@ -1,0 +1,45 @@
+18:21:09 TamePlayer/0.1 /player_api.php?username=wrong&password=Pass1
+18:21:32 TamePlayer/0.1 /player_api.php?username=old&password=Pass1
+18:21:59 TamePlayer/0.1 /player_api.php?username=good&password=Pass1
+18:21:59 TamePlayer/0.1 /player_api.php?username=good&password=Pass1
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_live_categories
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_live_streams
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=101
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=100
+18:22:00 Dart/3.14 (dart:io) /l/12.png
+18:22:00 Dart/3.14 (dart:io) /l/4.png
+18:22:00 Dart/3.14 (dart:io) /l/2.png
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=103
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=105
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=104
+18:22:00 Dart/3.14 (dart:io) /l/7.png
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=102
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=106
+18:22:00 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=107
+18:22:00 TamePlayer/0.1 /live/good/Pass1/100.ts
+18:22:08 TamePlayer/0.1 /xmltv.php?username=good&password=Pass1
+18:22:20 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_series_categories
+18:22:20 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_vod_categories
+18:22:20 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_series
+18:22:20 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_vod_streams
+18:22:29 TamePlayer/0.1 /player_api.php?username=good&password=Pass1
+18:22:29 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_live_categories
+18:22:29 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_live_streams
+18:22:30 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=100
+18:22:30 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=101
+18:22:30 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=103
+18:22:30 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=102
+18:22:30 Dart/3.14 (dart:io) /l/12.png
+18:22:30 Dart/3.14 (dart:io) /l/4.png
+18:22:30 Dart/3.14 (dart:io) /l/2.png
+18:22:30 Dart/3.14 (dart:io) /l/7.png
+18:22:30 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=104
+18:22:30 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=105
+18:22:30 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=106
+18:22:30 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_simple_data_table&stream_id=107
+18:22:31 TamePlayer/0.1 /live/good/Pass1/100.ts
+18:22:38 TamePlayer/0.1 /xmltv.php?username=good&password=Pass1
+18:22:50 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_vod_categories
+18:22:50 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_series_categories
+18:22:50 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_vod_streams
+18:22:50 TamePlayer/0.1 /player_api.php?username=good&password=Pass1&action=get_series
