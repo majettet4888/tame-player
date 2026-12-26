@@ -47,6 +47,8 @@ class H(BaseHTTPRequestHandler):
         J=lambda o:self.out(json.dumps(o).replace('127.0.0.1:8099',self.headers.get('Host','127.0.0.1:8099')).encode())
         if p=='/player_api.php':
             a=q.get('action')
+            if q.get('username')=='wrong': return J(dict(user_info=dict(auth=0)))
+            if q.get('username')=='old': return J(dict(user_info=dict(auth=1,status='Expired')))
             if not a: return J(dict(user_info=dict(auth=1,exp_date=str(now+86400*200),active_cons='0',max_connections='4'),server_info={}))
             if a=='get_live_categories': return J([dict(category_id=i,category_name=n) for i,n in CATS])
             if a=='get_live_streams': return J([dict(num=i,name=n,stream_id=i,category_id=c,stream_icon=f'http://127.0.0.1:8099/l/{l}.png' if l else '',tv_archive=arc,epg_channel_id=f'c{i}') for i,n,c,l,arc in CH])
